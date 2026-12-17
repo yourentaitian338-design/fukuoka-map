@@ -9,7 +9,7 @@
   :root {
     --bg: #f3f6f7; --card: #ffffff; --ink: #16282e; --sub: #5b6f76;
     --line: #d9e2e5; --accent: #0b6e7f;
-    --gohan: #d9480f; --cafe: #8a5a2b; --shizen: #2b8a3e; --asobi: #6741d9; --other: #495057;
+    --gohan: #d9480f; --cafe: #8a5a2b; --shizen: #2b8a3e; --asobi: #6741d9; --izakaya: #a61e4d; --other: #495057;
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--ink);
@@ -147,6 +147,10 @@
     </div>
     <div class="field"><label for="fName">名前</label><input id="fName" maxlength="40" placeholder="例：大濠公園"></div>
     <div class="field"><label for="fGenre">ジャンル</label><select id="fGenre"></select></div>
+    <div class="field" id="genreOtherField" hidden>
+      <label for="fGenreOther">ジャンル名（なくてもOK）</label>
+      <input id="fGenreOther" maxlength="15" placeholder="例：サウナ、古着屋、銭湯">
+    </div>
     <div class="field"><label for="fBudget">予算</label><select id="fBudget"></select></div>
     <div class="field"><label for="fHitokoto">ひとこと</label><textarea id="fHitokoto" rows="2" maxlength="100" placeholder="おすすめの理由を一言で"></textarea></div>
     <div class="field"><label for="fBy">ニックネーム</label><input id="fBy" maxlength="20" placeholder="本名は書かないでください"></div>
@@ -179,8 +183,11 @@ const GENRES = [
   { name: "カフェ", color: "var(--cafe)" },
   { name: "自然",   color: "var(--shizen)" },
   { name: "遊び",   color: "var(--asobi)" },
-  { name: "その他", color: "var(--other)" },
+  { name: "居酒屋", color: "var(--izakaya)" },
+  { name: "その他", color: "var(--other)" },   // 「その他」を選ぶと、ジャンル名を自由に書ける
 ];
+// 一覧にないジャンル（「その他」で自由に書いたもの）は、絞り込みでは「その他」にまとめる
+const KNOWN_GENRES = GENRES.map(g => g.name).filter(n => n !== "その他");
 const BUDGETS = ["無料", "〜1,000円", "1,000〜3,000円", "3,000円〜"];
 
 // ===== 保存先のURL（Googleスプレッドシート側で発行したURLをここに貼る） =====
@@ -614,7 +621,7 @@ function photoView(c) {
 
 function render() {
   const visible = spots.filter(s =>
-    (genreFilter === "すべて" || s.genre === genreFilter) &&
+    (genreFilter === "すべて" || s.genre === genreFilter || (genreFilter === "その他" && !KNOWN_GENRES.includes(s.genre))) &&
     (budgetFilter === "すべて" || s.budget === budgetFilter));
   drawChips("genreChips", GENRES.map(g => g.name), genreFilter, v => { genreFilter = v; render(); });
   drawChips("budgetChips", BUDGETS, budgetFilter, v => { budgetFilter = v; render(); });
@@ -653,6 +660,7 @@ function closeForm() {
   adding = false;
   if (draft) { draft.remove(); draft = null; }
   $("addForm").reset();
+  $("genreOtherField").hidden = true;
   $("addForm").hidden = true;
   $("addBtn").hidden = false;
   $("formError").hidden = true;
@@ -678,7 +686,8 @@ async function submitForm(ev) {
   if (error) { $("formError").textContent = error; $("formError").hidden = false; return; }
 
   const pos = draft ? draft.getLatLng() : null;
-  let spot = { id: "n" + Date.now(), name: v("fName"), genre: v("fGenre"), budget: v("fBudget"),
+  let spot = { id: "n" + Date.now(), name: v("fName"),
+    genre: v("fGenre") === "その他" ? (v("fGenreOther") || "その他") : v("fGenre"), budget: v("fBudget"),
     lat: pos ? pos.lat : null, lng: pos ? pos.lng : null, gmap: gmap || "",
     by: v("fBy"), hitokoto: v("fHitokoto"), comments: [], date: today() };
   remember("nickname", spot.by);
@@ -703,6 +712,7 @@ async function submitForm(ev) {
 }
 
 fillSelect("fGenre", GENRES.map(g => g.name));
+$("fGenre").addEventListener("change", () => { $("genreOtherField").hidden = $("fGenre").value !== "その他"; });
 fillSelect("fBudget", BUDGETS);
 $("addBtn").addEventListener("click", openForm);
 $("cancelBtn").addEventListener("click", closeForm);
