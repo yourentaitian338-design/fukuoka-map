@@ -147,6 +147,7 @@
     </div>
     <div class="field"><label for="fName">名前</label><input id="fName" maxlength="40" placeholder="例：大濠公園"></div>
     <div class="field"><label for="fGenre">ジャンル</label><select id="fGenre"></select></div>
+    <p class="hint" id="baitoHint" hidden>「誰のバイト先か」は、ひとことにも書かないでください（働いている人の居場所が分かってしまうため）。</p>
     <div class="field" id="genreOtherField" hidden>
       <label for="fGenreOther">ジャンル名（なくてもOK）</label>
       <input id="fGenreOther" maxlength="15" placeholder="例：サウナ、古着屋、銭湯">
@@ -662,6 +663,7 @@ function closeForm() {
   if (draft) { draft.remove(); draft = null; }
   $("addForm").reset();
   $("genreOtherField").hidden = true;
+  $("baitoHint").hidden = true;
   $("addForm").hidden = true;
   $("addBtn").hidden = false;
   $("formError").hidden = true;
@@ -713,7 +715,10 @@ async function submitForm(ev) {
 }
 
 fillSelect("fGenre", GENRES.map(g => g.name));
-$("fGenre").addEventListener("change", () => { $("genreOtherField").hidden = $("fGenre").value !== "その他"; });
+$("fGenre").addEventListener("change", () => {
+  $("genreOtherField").hidden = $("fGenre").value !== "その他";
+  $("baitoHint").hidden = $("fGenre").value !== "バイト先";
+});
 fillSelect("fBudget", BUDGETS);
 $("addBtn").addEventListener("click", openForm);
 $("cancelBtn").addEventListener("click", closeForm);
