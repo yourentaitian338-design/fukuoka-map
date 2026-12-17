@@ -17,7 +17,24 @@
   header { background: var(--accent); color: #fff; padding: 12px 16px; }
   header h1 { margin: 0; font-size: 18px; }
   header p { margin: 0; font-size: 12px; opacity: .85; }
-  #map { height: 46vh; min-height: 260px; background: #dfe8ea; }
+  #searchBar { position: relative; padding-block: 8px; padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px)); background: var(--accent); }
+  #searchInput { width: 100%; font: inherit; font-size: 16px; padding: 10px 12px; border: 0; border-radius: 10px;
+    background: #fff; color: var(--ink); }
+  #searchInput:focus-visible { outline: 3px solid #ffa94d; }
+  #suggest { position: absolute; left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px));
+    top: calc(100% - 4px); z-index: 1000; margin: 0; padding: 4px 0; list-style: none; background: #fff;
+    border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 18px rgba(0,0,0,.18); max-height: 60vh; overflow-y: auto; }
+  #suggest button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 10px 12px;
+    font: inherit; color: var(--ink); cursor: pointer; }
+  #suggest button:hover, #suggest button:focus-visible { background: var(--bg); outline: none; }
+  #suggest .sub { display: block; font-size: 12px; color: var(--sub); }
+  #suggest .msg { padding: 10px 12px; font-size: 13px; color: var(--sub); }
+  .found { display: flex; flex-direction: column; gap: 4px; }
+  .found button { margin-top: 4px; background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 8px 12px;
+    font: inherit; font-weight: 700; cursor: pointer; }
+  .pin.found-pin { background: #e03131; }
+  #map { isolation: isolate; height: 46vh; min-height: 260px; background: #dfe8ea; }
   #mapError { margin: 12px 16px 0; padding: 10px 12px; background: #fff4e6; border: 1px solid #ffd8a8; border-radius: 8px; font-size: 13px; }
   [hidden] { display: none !important; }
   main { max-width: 720px; margin: 0 auto; padding: 12px 16px 40px; display: flex; flex-direction: column; gap: 12px; }
@@ -103,6 +120,10 @@
   <p>FREECAMPメンバーのおすすめ</p>
 </header>
 
+<div id="searchBar" hidden>
+  <input id="searchInput" type="search" placeholder="お店や場所を検索（例：天神 ラーメン）" autocomplete="off" aria-label="お店や場所を検索">
+  <ul id="suggest" hidden></ul>
+</div>
 <div id="map"></div>
 <p id="mapError" hidden>地図を読み込めませんでした。下のリストから「Googleマップで開く」を使ってください。</p>
 
@@ -122,7 +143,7 @@
     <div class="field">
       <label>場所</label>
       <p id="placeStatus">上の地図で、スポットの場所をタップしてください</p>
-      <p class="hint">ピンはタップし直すか、指で動かして調整できます。</p>
+      <p class="hint">ピンはタップし直すか、指で動かして調整できます。上の検索欄でお店の名前を探して選んでもOKです。</p>
     </div>
     <div class="field"><label for="fName">名前</label><input id="fName" maxlength="40" placeholder="例：大濠公園"></div>
     <div class="field"><label for="fGenre">ジャンル</label><select id="fGenre"></select></div>
@@ -254,12 +275,109 @@ function useGoogleMap() {
     const road = L.gridLayer.googleMutant({ ...opts, type: "roadmap" }).addTo(map);
     const hybrid = L.gridLayer.googleMutant({ ...opts, type: "hybrid" });
     googleControl = L.control.layers({ "地図": road, "写真": hybrid }, null, { collapsed: false }).addTo(map);
+    google.maps.importLibrary("places").then(enableSearch).catch(() => {});   // 場所の検索（Googleの地図のときだけ）
   };
   const sc = document.createElement("script");
   sc.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(GOOGLE_KEY)}&language=ja&region=JP&loading=async&callback=onGoogleReady`;
   sc.async = true;
   sc.onerror = fallback;
   document.head.append(sc);
+}
+
+// ----- 場所の検索（Googleマップの場所検索サービスを使う） -----
+// 無料の範囲を節約するため、2文字以上・打つのが止まってから0.35秒後にだけ候補を取りに行く
+let foundMarker = null;
+function enableSearch(lib) {
+  const { AutocompleteSuggestion, AutocompleteSessionToken } = lib;
+  const input = $("searchInput"), list = $("suggest");
+  let token = new AutocompleteSessionToken(), timer = null, ask = 0, items = [];
+  $("searchBar").hidden = false;
+
+  const showMsg = text => { list.replaceChildren(el("li", "msg", text)); list.hidden = false; };
+  const close = () => { list.hidden = true; list.replaceChildren(); };
+
+  async function lookup(q) {
+    const my = ++ask;
+    try {
+      const { suggestions } = await AutocompleteSuggestion.fetchAutocompleteSuggestions({
+        input: q, sessionToken: token, language: "ja", region: "jp",
+        locationBias: { center: { lat: 33.59, lng: 130.40 }, radius: 30000 },   // 福岡のあたりを優先
+      });
+      if (my !== ask) return;   // もっと新しい入力があったら、古い結果は捨てる
+      items = suggestions.map(x => x.placePrediction).filter(Boolean).slice(0, 6);
+      if (!items.length) return showMsg("見つかりませんでした。言葉を変えてみてください。");
+      list.replaceChildren(...items.map(p => {
+        const li = el("li"), b = el("button");
+        b.type = "button";
+        b.append(document.createTextNode(p.mainText ? p.mainText.text : p.text.text));
+        if (p.secondaryText) b.append(el("span", "sub", p.secondaryText.text));
+        b.addEventListener("click", () => pick(p));
+        li.append(b);
+        return li;
+      }));
+      list.hidden = false;
+    } catch (e) {
+      if (my === ask) showMsg("検索が使えませんでした。しばらくしてから試してください。");
+    }
+  }
+  async function pick(prediction) {
+    close();
+    input.blur();
+    try {
+      const place = prediction.toPlace();
+      await place.fetchFields({ fields: ["displayName", "location", "googleMapsURI", "formattedAddress"] });
+      token = new AutocompleteSessionToken();   // 1回の検索はここで区切る
+      showPlace({ name: place.displayName || input.value, lat: place.location.lat(), lng: place.location.lng(),
+        gmap: place.googleMapsURI || "", address: place.formattedAddress || "" });
+    } catch (e) {
+      showMsg("この場所の情報を取れませんでした。別の候補を選んでください。");
+    }
+  }
+
+  input.addEventListener("input", () => {
+    clearTimeout(timer);
+    const q = input.value.trim();
+    if (q.length < 2) { ask++; return close(); }
+    timer = setTimeout(() => lookup(q), 350);
+  });
+  input.addEventListener("keydown", ev => {
+    if (ev.key === "Enter") { ev.preventDefault(); if (items[0] && !list.hidden) pick(items[0]); }
+    if (ev.key === "Escape") close();
+    if (ev.key === "ArrowDown") { const b = list.querySelector("button"); if (b) { ev.preventDefault(); b.focus(); } }
+  });
+  list.addEventListener("keydown", ev => {
+    const bs = [...list.querySelectorAll("button")], i = bs.indexOf(document.activeElement);
+    if (ev.key === "ArrowDown" && i < bs.length - 1) { ev.preventDefault(); bs[i + 1].focus(); }
+    if (ev.key === "ArrowUp") { ev.preventDefault(); (i > 0 ? bs[i - 1] : input).focus(); }
+    if (ev.key === "Escape") { close(); input.focus(); }
+  });
+  document.addEventListener("click", ev => { if (!$("searchBar").contains(ev.target)) close(); });
+}
+
+// 検索で選んだ場所を地図に出す。スポット追加の途中なら、その場所をそのまま入力に使う
+function showPlace(p) {
+  if (foundMarker) { foundMarker.remove(); foundMarker = null; }
+  map.setView([p.lat, p.lng], 17);
+  if (adding) { fillFromPlace(p); return; }
+  const icon = L.divIcon({ className: "", iconSize: [26, 26], iconAnchor: [13, 26], popupAnchor: [0, -24],
+    html: '<div class="pin found-pin"></div>' });
+  const box = el("div", "found");
+  box.append(el("div", "pop-name", p.name));
+  if (p.address) box.append(el("div", "meta", p.address));
+  box.append(gmapLink(p));
+  const add = el("button", null, "このお店をスポットに追加"); add.type = "button";
+  add.addEventListener("click", () => { openForm(); fillFromPlace(p); });
+  box.append(add);
+  foundMarker = L.marker([p.lat, p.lng], { icon, title: p.name, zIndexOffset: 900 }).addTo(map).bindPopup(box).openPopup();
+}
+function fillFromPlace(p) {
+  if (foundMarker) { foundMarker.remove(); foundMarker = null; }
+  setDraft(L.latLng(p.lat, p.lng));
+  // 空欄か、前の検索で自動で入れた値のときだけ書き換える（自分で打った名前は消さない）
+  const name = $("fName"), link = $("fGmap");
+  if (!name.value.trim() || name.value === name.dataset.auto) name.value = name.dataset.auto = p.name.slice(0, 40);
+  if (!link.value.trim() || link.value === link.dataset.auto) link.value = link.dataset.auto = p.gmap || "";
+  $("placeStatus").textContent = `「${p.name}」の場所にしました（黒いピン）`;
 }
 
 // ----- 無料の地図 -----
