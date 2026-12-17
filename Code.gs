@@ -1,17 +1,24 @@
 // ===== 福岡おすすめスポットMAP：保存係（Googleスプレッドシート用） =====
-// このプログラムは、アプリから届いた「一覧ちょうだい」「スポット追加」「コメント追加」を
+// このプログラムは、アプリから届いた「一覧ちょうだい」「スポット追加」「コメント追加」「知りたい掲示板」を
 // 受け取って、スプレッドシートに読み書きします。合言葉が合わない人には何も返しません。
 
 const SHEET_SPOTS = 'スポット';
 const SHEET_COMMENTS = 'コメント';
 const SHEET_CONFIG = '設定';
+const SHEET_ASKS = '知りたい';
+const SHEET_REPLIES = '返信';
 const PLACEHOLDER = 'ここに合言葉を書く';
+// 「知りたい」掲示板と返信の見出し。時刻は新着の判定に使うので、数字（1970年からのミリ秒）で入れる
+const ASK_HEADER = ['id', 'ニックネーム', '本文', '時刻', '解決', '削除'];
+const REPLY_HEADER = ['id', '知りたいid', 'ニックネーム', '本文', 'スポットid', '時刻', '削除'];
 
 // 最初に1回だけ実行する：必要なシート（表）を3つ作る
 function setup() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   makeSheet(ss, SHEET_SPOTS, ['id', '名前', 'ジャンル', '予算', '緯度', '経度', 'Googleマップ', 'おすすめした人', 'ひとこと', '登録日', '削除']);
-  makeSheet(ss, SHEET_COMMENTS, ['スポットid', 'ニックネーム', 'コメント', '日付', 'id', '削除', '写真']);
+  makeSheet(ss, SHEET_COMMENTS, ['スポットid', 'ニックネーム', 'コメント', '日付', 'id', '削除', '写真', '時刻']);
+  makeSheet(ss, SHEET_ASKS, ASK_HEADER);
+  makeSheet(ss, SHEET_REPLIES, REPLY_HEADER);
   const config = makeSheet(ss, SHEET_CONFIG, ['合言葉', PLACEHOLDER]);
   config.getRange('A2').setValue('↑ B1のマスに合言葉を書いてください。変えたいときもここを書き換えるだけです。');
 }
@@ -55,8 +62,13 @@ function handle(req) {
   else if (req.action === 'deleteSpot') hide(ss, SHEET_SPOTS, 1, 11, req);
   else if (req.action === 'deleteComment') hide(ss, SHEET_COMMENTS, 5, 6, req);
   else if (req.action === 'photo') return getPhoto(ss, req);   // 写真1枚だけ返す（一覧は返さない）
+  else if (req.action === 'addAsk') addAsk(ss, req);
+  else if (req.action === 'addReply') addReply(ss, req);
+  else if (req.action === 'resolveAsk') resolveAsk(ss, req);
+  else if (req.action === 'deleteAsk') hide(ss, SHEET_ASKS, 1, 6, req);
+  else if (req.action === 'deleteReply') hide(ss, SHEET_REPLIES, 1, 7, req);
   else if (req.action !== 'list') throw new Error('unknown action');
-  return { ok: true, id: newId, spots: listSpots(ss) };
+  return { ok: true, id: newId, spots: listSpots(ss), asks: listAsks(ss) };
 }
 
 function addSpot(ss, req) {
@@ -78,7 +90,44 @@ function addComment(ss, req) {
   if (!spotId || !by || (!text && !req.photo)) throw new Error('入力が足りません');
   const id = Utilities.getUuid();
   const photoId = req.photo ? savePhoto(req.photo, id) : '';
-  withLock(() => ss.getSheetByName(SHEET_COMMENTS).appendRow([spotId, by, text, today(), id, '', photoId]));
+  withLock(() => ss.getSheetByName(SHEET_COMMENTS).appendRow([spotId, by, text, today(), id, '', photoId, Date.now()]));
+}
+
+// ----- 「知りたい」掲示板 -----
+function addAsk(ss, req) {
+  const by = clean(req.by, 20), text = clean(req.text, 200);
+  if (!by || !text) throw new Error('入力が足りません');
+  withLock(() => ss.getSheetByName(SHEET_ASKS).appendRow([Utilities.getUuid(), by, text, Date.now(), '', '']));
+}
+function addReply(ss, req) {
+  const askId = clean(req.askId, 60), by = clean(req.by, 20), text = clean(req.text, 200), spotId = clean(req.spotId, 60);
+  if (!askId || !by || (!text && !spotId)) throw new Error('入力が足りません');
+  withLock(() => ss.getSheetByName(SHEET_REPLIES).appendRow([Utilities.getUuid(), askId, by, text, spotId, Date.now(), '']));
+}
+// 「解決！」は投稿した人（同じニックネーム）だけが押せる。もう一度押すと解決を取り消す
+function resolveAsk(ss, req) {
+  const id = String(req.id || ''), by = clean(req.by, 20);
+  withLock(() => {
+    const sheet = ss.getSheetByName(SHEET_ASKS);
+    const v = sheet.getDataRange().getValues();
+    for (let i = 1; i < v.length; i++) {
+      if (str(v[i][0]) !== id) continue;
+      if (str(v[i][1]) !== by) throw new Error('解決にできるのは投稿した人だけです');
+      sheet.getRange(i + 1, 5).setValue(str(v[i][4]) ? '' : today());
+      return;
+    }
+  });
+}
+function listAsks(ss) {
+  const replies = {};
+  rows(ss, SHEET_REPLIES).filter(r => str(r[0]) && !str(r[6] || '')).forEach(r => {
+    const askId = str(r[1]);
+    (replies[askId] = replies[askId] || []).push({ id: str(r[0]), by: str(r[2]), text: str(r[3]), spotId: str(r[4]), ts: Number(r[5]) || 0 });
+  });
+  return rows(ss, SHEET_ASKS).filter(r => str(r[0]) && !str(r[5] || '')).map(r => ({
+    id: str(r[0]), by: str(r[1]), text: str(r[2]), ts: Number(r[3]) || 0, solved: !!str(r[4]),
+    replies: replies[str(r[0])] || [],
+  })).reverse(); // 新しい順
 }
 
 // ----- 写真 -----
@@ -128,7 +177,11 @@ function hide(ss, sheetName, idCol, delCol, req) {
 // 削除機能を足す前に作った表にも、必要な列（見出しとコメントのid）を足す
 function ensureColumns(ss) {
   const spots = ss.getSheetByName(SHEET_SPOTS), comments = ss.getSheetByName(SHEET_COMMENTS);
-  if (spots.getRange(1, 11).getValue() !== '' && comments.getRange(1, 5).getValue() !== '' && comments.getRange(1, 7).getValue() !== '') {
+  if (!ss.getSheetByName(SHEET_ASKS) || !ss.getSheetByName(SHEET_REPLIES)) withLock(() => {
+    makeSheet(ss, SHEET_ASKS, ASK_HEADER);
+    makeSheet(ss, SHEET_REPLIES, REPLY_HEADER);
+  });
+  if (spots.getRange(1, 11).getValue() !== '' && comments.getRange(1, 5).getValue() !== '' && comments.getRange(1, 8).getValue() !== '') {
     const last = comments.getLastRow();
     if (last < 2 || comments.getRange(2, 5, last - 1, 1).getValues().every(r => r[0] !== '')) return;
   }
@@ -136,6 +189,7 @@ function ensureColumns(ss) {
     if (spots.getRange(1, 11).getValue() === '') spots.getRange(1, 11).setValue('削除');
     if (comments.getRange(1, 5).getValue() === '') comments.getRange(1, 5, 1, 2).setValues([['id', '削除']]);
     if (comments.getRange(1, 7).getValue() === '') comments.getRange(1, 7).setValue('写真');
+    if (comments.getRange(1, 8).getValue() === '') comments.getRange(1, 8).setValue('時刻');
     const last = comments.getLastRow();
     if (last < 2) return;
     const range = comments.getRange(2, 5, last - 1, 1);
@@ -147,7 +201,7 @@ function listSpots(ss) {
   const comments = {};
   rows(ss, SHEET_COMMENTS).filter(r => !str(r[5] || '')).forEach(r => {
     const id = str(r[0]);
-    (comments[id] = comments[id] || []).push({ id: str(r[4] || ''), by: str(r[1]), text: str(r[2]), date: str(r[3]), photo: str(r[6] || '') });
+    (comments[id] = comments[id] || []).push({ id: str(r[4] || ''), by: str(r[1]), text: str(r[2]), date: str(r[3]), photo: str(r[6] || ''), ts: Number(r[7]) || 0 });
   });
   return rows(ss, SHEET_SPOTS).filter(r => str(r[0]) && !str(r[10] || '')).map(r => ({
     id: str(r[0]), name: str(r[1]), genre: str(r[2]), budget: str(r[3]),

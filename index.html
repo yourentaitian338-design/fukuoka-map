@@ -86,6 +86,8 @@
   .comments { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 8px; display: flex; flex-direction: column; gap: 6px; cursor: default; }
   .comment { margin: 0; font-size: 14px; }
   .comment-form .photo-btn { position: relative; }
+  .comment-form .mention-box { flex: 1 1 140px; min-width: 0; display: flex; }
+  .comment-form .mention-box input { flex: 1; }
   .comment-form { display: flex; gap: 6px; flex-wrap: wrap; }
   .comment-form input { font: inherit; font-size: 16px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px;
     min-width: 0; flex: 1 1 140px; background: #fff; color: var(--ink); }
@@ -112,6 +114,78 @@
   .preview button { background: none; border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; font: inherit; font-size: 13px; cursor: pointer; }
   .cerr { color: #c92a2a; font-size: 13px; margin: 0; }
   .empty { color: var(--sub); text-align: center; padding: 24px 0; }
+
+  /* ----- タブ（地図｜知りたい） ----- */
+  .tabs { display: flex; gap: 4px; background: var(--accent); padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .tab { flex: 1; background: none; border: 0; border-bottom: 3px solid transparent; color: rgba(255,255,255,.75);
+    font: inherit; font-size: 15px; font-weight: 700; padding: 10px 0 8px; cursor: pointer; }
+  .tab[aria-selected="true"] { color: #fff; border-bottom-color: #ffd43b; }
+  .tab:focus-visible { outline: 3px solid #ffa94d; outline-offset: -3px; }
+  .badge { display: inline-block; min-width: 20px; margin-left: 6px; padding: 0 6px; border-radius: 999px; background: #ffd43b;
+    color: #16282e; font-size: 12px; line-height: 20px; text-align: center; }
+
+  /* ----- 「知りたい」掲示板 ----- */
+  #board { display: flex; flex-direction: column; gap: 12px; }
+  .ask-form, .ask { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px;
+    display: flex; flex-direction: column; gap: 8px; }
+  .ask-form textarea, .reply-form input, .reply-form select { font: inherit; font-size: 16px; padding: 10px; border: 1px solid var(--line);
+    border-radius: 8px; background: #fff; color: var(--ink); width: 100%; }
+  .ask.solved { opacity: .75; }
+  .ask-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 12px; color: var(--sub); }
+  .ask-head b { color: var(--ink); font-size: 14px; }
+  .ask-text { margin: 0; font-size: 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .pill { border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 700; }
+  .pill.new { background: #ffd43b; color: #16282e; }
+  .pill.done { background: #2b8a3e; color: #fff; }
+  .pill.me { background: #e03131; color: #fff; }
+  .solve { align-self: flex-start; background: #fff; border: 2px solid #2b8a3e; color: #2b8a3e; border-radius: 999px;
+    padding: 6px 14px; font: inherit; font-weight: 700; cursor: pointer; }
+  .solve.on { background: #2b8a3e; color: #fff; }
+  .replies { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding-top: 8px; }
+  .reply { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+  .spot-chip { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; background: var(--bg); border: 1px solid var(--line);
+    border-radius: 999px; padding: 4px 12px; font: inherit; font-size: 13px; font-weight: 700; color: var(--accent); cursor: pointer; }
+  .reply-form { display: flex; flex-direction: column; gap: 6px; }
+  .reply-form .row { display: flex; gap: 6px; }
+  .reply-form .row button { flex: none; background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 8px 14px;
+    font: inherit; font-weight: 700; cursor: pointer; }
+  .mention { color: #c2255c; font-weight: 700; }
+  .mention.me { background: #fff0f6; border-radius: 4px; padding: 0 2px; }
+  .mention-box { position: relative; }
+  .mention-list { position: absolute; left: 0; right: 0; top: 100%; z-index: 1500; margin: 4px 0 0; padding: 4px 0; list-style: none;
+    background: #fff; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 18px rgba(0,0,0,.18); max-height: 200px; overflow-y: auto; }
+  .mention-list button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 8px 12px;
+    font: inherit; color: var(--ink); cursor: pointer; }
+  .mention-list button:hover, .mention-list button:focus-visible { background: var(--bg); outline: none; }
+  .reply-banner { margin: 0; padding: 8px 12px; background: #e7f5ff; border: 1px solid #a5d8ff; border-radius: 8px; font-size: 13px; }
+
+  /* ----- 新着のお知らせ（飛び出てくるカード） ----- */
+  #notice { position: fixed; z-index: 3000; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 16px);
+    width: min(420px, calc(100% - 32px)); transform: translateX(-50%); background: #fff; color: var(--ink);
+    border-radius: 18px; box-shadow: 0 18px 40px rgba(11,110,127,.35), 0 2px 6px rgba(0,0,0,.15); padding: 16px 16px 14px;
+    display: flex; flex-direction: column; gap: 10px; border: 3px solid #ffd43b; }
+  #notice.pop { animation: pop-in .7s cubic-bezier(.2, 1.6, .4, 1) both; }
+  #notice.bye { animation: pop-out .25s ease-in both; }
+  #notice .bell { font-size: 34px; line-height: 1; display: inline-block; transform-origin: 50% 0; animation: ring 1s .5s ease-in-out 2; }
+  #notice .head { display: flex; align-items: center; gap: 12px; }
+  #notice .lines { display: flex; flex-direction: column; gap: 2px; font-size: 16px; font-weight: 700; }
+  #notice .lines .me-line { color: #e03131; }
+  #notice .btns { display: flex; gap: 8px; }
+  #notice .btns .primary { flex: 1; }
+  @keyframes pop-in { 0% { opacity: 0; transform: translate(-50%, -140%) scale(.6) rotate(-4deg); }
+    60% { opacity: 1; transform: translate(-50%, 6%) scale(1.06) rotate(1deg); }
+    100% { opacity: 1; transform: translate(-50%, 0) scale(1) rotate(0); } }
+  @keyframes pop-out { to { opacity: 0; transform: translate(-50%, -30%) scale(.9); } }
+  @keyframes ring { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(18deg); } 30% { transform: rotate(-16deg); }
+    45% { transform: rotate(12deg); } 60% { transform: rotate(-8deg); } 75% { transform: rotate(4deg); } }
+  .confetti { position: fixed; z-index: 2999; top: -12px; width: 8px; height: 14px; border-radius: 2px; pointer-events: none;
+    animation: fall 1.6s ease-in forwards; }
+  @keyframes fall { to { transform: translate(var(--dx), 70vh) rotate(var(--rot)); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) {
+    #notice.pop { animation: fade-in .3s both; } #notice .bell { animation: none; } .confetti { display: none; }
+    @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+  }
 </style>
 </head>
 <body>
@@ -119,6 +193,11 @@
   <h1>福岡おすすめスポットMAP</h1>
   <p>FREECAMPメンバーのおすすめ</p>
 </header>
+<nav class="tabs" id="tabs" hidden role="tablist">
+  <button type="button" class="tab" id="tabMap" role="tab" aria-selected="true">地図</button>
+  <button type="button" class="tab" id="tabBoard" role="tab" aria-selected="false">知りたい<span class="badge" id="boardBadge" hidden></span></button>
+</nav>
+<div id="notice" hidden role="status"></div>
 
 <div id="searchBar" hidden>
   <input id="searchInput" type="search" placeholder="お店や場所を検索（例：天神 ラーメン）" autocomplete="off" aria-label="お店や場所を検索">
@@ -140,6 +219,7 @@
   <button type="button" class="primary" id="addBtn">＋ スポットを追加</button>
   <form id="addForm" hidden novalidate>
     <h2>スポットを追加</h2>
+    <p class="reply-banner" id="replyBanner" hidden>「知りたい」への返信に付けるスポットを追加しています。追加すると返信の画面に戻ります。</p>
     <div class="field">
       <label>場所</label>
       <p id="placeStatus">上の地図で、スポットの場所をタップしてください</p>
@@ -147,7 +227,6 @@
     </div>
     <div class="field"><label for="fName">名前</label><input id="fName" maxlength="40" placeholder="例：大濠公園"></div>
     <div class="field"><label for="fGenre">ジャンル</label><select id="fGenre"></select></div>
-    <p class="hint" id="baitoHint" hidden>「誰のバイト先か」は、ひとことにも書かないでください（働いている人の居場所が分かってしまうため）。</p>
     <div class="field" id="genreOtherField" hidden>
       <label for="fGenreOther">ジャンル名（なくてもOK）</label>
       <input id="fGenreOther" maxlength="15" placeholder="例：サウナ、古着屋、銭湯">
@@ -173,6 +252,7 @@
   <p id="count"></p>
   <ul id="list"></ul>
   </div>
+  <section id="board" hidden aria-label="知りたい掲示板"></section>
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -185,7 +265,7 @@ const GENRES = [
   { name: "自然",   color: "var(--shizen)" },
   { name: "遊び",   color: "var(--asobi)" },
   { name: "居酒屋", color: "var(--izakaya)" },
-  { name: "バイト先", color: "var(--baito)" },   // メンバーが働いているお店（誰のバイト先かは書かない運用）
+  { name: "バイト先", color: "var(--baito)" },
   { name: "その他", color: "var(--other)" },   // 「その他」を選ぶと、ジャンル名を自由に書ける
 ];
 // 一覧にないジャンル（「その他」で自由に書いたもの）は、絞り込みでは「その他」にまとめる
@@ -227,6 +307,7 @@ async function api(action, data) {
   const json = await res.json();
   if (!json.ok) throw new Error(json.error || "error");
   spots = json.spots;
+  if (json.asks) asks = json.asks;
   return json;
 }
 function errorText(e) {
@@ -234,6 +315,9 @@ function errorText(e) {
   return "送信できませんでした。電波を確認して、もう一度試してください。";
 }
 
+let asks = [];           // 「知りたい」掲示板の投稿
+let tab = "map";         // いま開いているタブ（"map" か "board"）
+let afterSpotAdded = null; // 返信から「新しいスポット」を追加しに来たとき、追加後にすること
 let genreFilter = "すべて";
 let budgetFilter = "すべて";
 let map = null;
@@ -295,12 +379,13 @@ function useGoogleMap() {
 
 // ----- 場所の検索（Googleマップの場所検索サービスを使う） -----
 // 無料の範囲を節約するため、2文字以上・打つのが止まってから0.35秒後にだけ候補を取りに行く
-let foundMarker = null;
+let foundMarker = null, searchReady = false;
 function enableSearch(lib) {
   const { AutocompleteSuggestion, AutocompleteSessionToken } = lib;
   const input = $("searchInput"), list = $("suggest");
   let token = new AutocompleteSessionToken(), timer = null, ask = 0, items = [];
-  $("searchBar").hidden = false;
+  searchReady = true;
+  $("searchBar").hidden = tab === "board";
 
   const showMsg = text => { list.replaceChildren(el("li", "msg", text)); list.hidden = false; };
   const close = () => { list.hidden = true; list.replaceChildren(); };
@@ -413,7 +498,9 @@ function useFreeMap() {
   watch(pale, showMapError);
   osm.addTo(map);
 }
+let mapBroken = false;
 function showMapError() {
+  mapBroken = true;
   document.getElementById("map").hidden = true;
   document.getElementById("mapError").hidden = false;
   if (map) { map.remove(); map = null; }
@@ -502,6 +589,7 @@ async function remove(action, id, localRemove) {
     if (API_URL) await api(action, { id, by: recall("nickname") });
     else localRemove();
     render();
+    if (tab === "board") { renderBoard(); updateBadge(); }
   } catch (e) {
     if (e.message === "pass") { lock("合言葉が変わったようです。新しい合言葉を入れてください。"); return; }
     alertBar(e.message === "unknown action" ? "削除の機能がまだ保存先に入っていません（管理者に連絡してください）。" : errorText(e));
@@ -522,7 +610,7 @@ function commentBox(s) {
   (s.comments || []).forEach(c => {
     const p = el("div", "comment");
     p.append(el("b", null, c.by + "："));
-    if (c.text) p.append(document.createTextNode(c.text));
+    if (c.text) p.append(withMentions(c.text));
     p.append(deleteButton("cdel", "削除", "本当に削除？", () => remove("deleteComment", c.id, () => { s.comments = s.comments.filter(x => x !== c); })));
     if (c.photo || c.photoUrl) p.append(photoView(c));
     box.append(p);
@@ -532,14 +620,15 @@ function commentBox(s) {
   const nick = recall("nickname");
   const by = el("input", "cby"); by.maxLength = 20; by.placeholder = "ニックネーム"; by.value = nick; by.hidden = !!nick;
   by.setAttribute("aria-label", "ニックネーム");
-  const text = el("input"); text.maxLength = 100; text.placeholder = nick ? `${nick} としてコメント` : "コメントを書く";
+  const text = el("input"); text.maxLength = 100; text.placeholder = nick ? `${nick} としてコメント（@で名前を呼べる）` : "コメントを書く";
   text.setAttribute("aria-label", "コメント");
+  const textBox = mentionBox(text);
   const pick = el("label", "photo-btn", "📷 写真");
   const file = el("input"); file.type = "file"; file.accept = "image/*"; pick.append(file);
   const send = el("button", null, "送信"); send.type = "submit";
   const preview = el("div", "preview"); preview.hidden = true;
   const err = el("p", "cerr"); err.hidden = true;
-  form.append(by, text, pick, send);
+  form.append(by, textBox, pick, send);
 
   let photo = null;   // 送る前の写真（小さくしたJPEG）
   file.addEventListener("change", async () => {
@@ -660,10 +749,10 @@ function openForm() {
 }
 function closeForm() {
   adding = false;
+  $("replyBanner").hidden = true;
   if (draft) { draft.remove(); draft = null; }
   $("addForm").reset();
   $("genreOtherField").hidden = true;
-  $("baitoHint").hidden = true;
   $("addForm").hidden = true;
   $("addBtn").hidden = false;
   $("formError").hidden = true;
@@ -709,24 +798,302 @@ async function submitForm(ev) {
     spots.unshift(spot);
   }
   genreFilter = budgetFilter = "すべて";
+  const back = afterSpotAdded; afterSpotAdded = null;
   closeForm();
   render();
+  if (back) return back(spot);   // 「知りたい」の返信から来たときは、返信の画面に戻る
   if (map && markers[spot.id]) { map.setView([spot.lat, spot.lng], 15); markers[spot.id].openPopup(); }
 }
 
 fillSelect("fGenre", GENRES.map(g => g.name));
-$("fGenre").addEventListener("change", () => {
-  $("genreOtherField").hidden = $("fGenre").value !== "その他";
-  $("baitoHint").hidden = $("fGenre").value !== "バイト先";
-});
+$("fGenre").addEventListener("change", () => { $("genreOtherField").hidden = $("fGenre").value !== "その他"; });
 fillSelect("fBudget", BUDGETS);
 $("addBtn").addEventListener("click", openForm);
-$("cancelBtn").addEventListener("click", closeForm);
+$("cancelBtn").addEventListener("click", () => {
+  const back = afterSpotAdded; afterSpotAdded = null;
+  closeForm();
+  if (back) back(null);   // 返信から来ていたら、スポットなしで返信の画面に戻る
+});
 $("addForm").addEventListener("submit", submitForm);
+
+// ===== メンション（@名前） =====
+// アプリに出てくるニックネームを集めて、@を打ったときの候補にする
+function knownNames() {
+  const names = new Set();
+  spots.forEach(s => { names.add(s.by); (s.comments || []).forEach(c => names.add(c.by)); });
+  asks.forEach(a => { names.add(a.by); a.replies.forEach(r => names.add(r.by)); });
+  names.delete(""); names.delete(recall("nickname"));
+  return [...names].sort((a, b) => a.localeCompare(b, "ja"));
+}
+// 文章の中の「@名前」に色を付ける（自分宛てはさらに目立たせる）
+function withMentions(text) {
+  const frag = document.createDocumentFragment(), me = recall("nickname");
+  const names = [...new Set([...knownNames(), me].filter(Boolean))].sort((a, b) => b.length - a.length);
+  let rest = text;
+  while (rest) {
+    const at = rest.indexOf("@");
+    if (at < 0) { frag.append(rest); break; }
+    frag.append(rest.slice(0, at));
+    const name = names.find(n => rest.startsWith("@" + n, at));
+    if (name) {
+      frag.append(el("span", "mention" + (name === me ? " me" : ""), "@" + name));
+      rest = rest.slice(at + 1 + name.length);
+    } else { frag.append("@"); rest = rest.slice(at + 1); }
+  }
+  return frag;
+}
+function mentionsMe(text) { const me = recall("nickname"); return !!me && String(text || "").includes("@" + me); }
+// 入力欄で「@」を打つと、名前の候補が出る。選ぶと「@名前 」が入る
+function mentionBox(input) {
+  const box = el("span", "mention-box"), list = el("ul", "mention-list"); list.hidden = true;
+  box.append(input, list);
+  const update = () => {
+    const before = input.value.slice(0, input.selectionStart);
+    const m = before.match(/@([^\s@]*)$/);
+    if (!m) { list.hidden = true; return; }
+    const hits = knownNames().filter(n => n.startsWith(m[1])).slice(0, 6);
+    if (!hits.length) { list.hidden = true; return; }
+    list.replaceChildren(...hits.map(n => {
+      const li = el("li"), b = el("button", null, "@" + n); b.type = "button";
+      b.addEventListener("mousedown", ev => ev.preventDefault());   // 入力欄からフォーカスを外さない
+      b.addEventListener("click", () => {
+        const pos = input.selectionStart, start = before.length - m[0].length;
+        input.value = input.value.slice(0, start) + "@" + n + " " + input.value.slice(pos);
+        const c = start + n.length + 2; input.setSelectionRange(c, c); input.focus(); list.hidden = true;
+      });
+      li.append(b); return li;
+    }));
+    list.hidden = false;
+  };
+  input.addEventListener("input", update);
+  input.addEventListener("click", update);
+  input.addEventListener("blur", () => setTimeout(() => { list.hidden = true; }, 150));
+  return box;
+}
+
+// ===== タブ（地図｜知りたい） =====
+function showTab(name) {
+  tab = name;
+  const board = name === "board";
+  $("tabMap").setAttribute("aria-selected", String(!board));
+  $("tabBoard").setAttribute("aria-selected", String(board));
+  $("map").hidden = board || mapBroken;
+  $("searchBar").hidden = board || !searchReady;
+  $("mapError").hidden = board || !mapBroken;
+  $("app").hidden = board;
+  $("board").hidden = !board;
+  if (board) { renderBoard(); markSeen(); }
+  else if (map) setTimeout(() => map.invalidateSize(), 0);   // 隠していた地図の大きさを測り直す
+  window.scrollTo(0, 0);
+}
+$("tabMap").addEventListener("click", () => showTab("map"));
+$("tabBoard").addEventListener("click", () => showTab("board"));
+
+// ===== 新着の判定 =====
+// 前回「知りたい」を見た時刻をスマホに覚えておき、それより新しいものを「新着」にする
+let seenAt = Number(recall("seenAt")) || 0;
+let seenShown = seenAt;   // 今回の画面で「NEW」を付ける基準（見たあとも、この画面ではNEWを残す）
+function counts() {
+  const me = recall("nickname");
+  const newAsks = asks.filter(a => a.ts > seenAt && a.by !== me).length;
+  let toMe = 0;
+  const check = (x) => { if (x.ts > seenAt && x.by !== me && mentionsMe(x.text)) toMe++; };
+  asks.forEach(a => { check(a); a.replies.forEach(check); });
+  spots.forEach(s => (s.comments || []).forEach(check));
+  return { newAsks, toMe };
+}
+function markSeen() {
+  seenAt = Date.now(); remember("seenAt", String(seenAt));
+  updateBadge();
+}
+function updateBadge() {
+  const { newAsks, toMe } = counts(), n = newAsks + toMe;
+  $("boardBadge").textContent = n; $("boardBadge").hidden = !n;
+}
+
+// 飛び出てくるお知らせ
+function popNotice() {
+  const { newAsks, toMe } = counts();
+  if (!newAsks && !toMe) return;
+  const box = $("notice");
+  const lines = el("div", "lines");
+  if (newAsks) lines.append(el("span", null, `新しい『知りたい』が${newAsks}件あります`));
+  if (toMe) lines.append(el("span", "me-line", `あなた宛てが${toMe}件あります`));
+  const head = el("div", "head"); head.append(el("span", "bell", "🔔"), lines);
+  const look = el("button", "primary", "見る"), later = el("button", "ghost", "あとで");
+  look.type = later.type = "button";
+  const close = () => { box.classList.remove("pop"); box.classList.add("bye"); setTimeout(() => { box.hidden = true; box.classList.remove("bye"); }, 260); };
+  look.addEventListener("click", () => { close(); showTab("board"); });
+  later.addEventListener("click", close);
+  const btns = el("div", "btns"); btns.append(look, later);
+  box.replaceChildren(head, btns);
+  box.hidden = false; box.classList.remove("bye"); void box.offsetWidth; box.classList.add("pop");
+  confetti();
+}
+function confetti() {
+  if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const colors = ["#ffd43b", "#0b6e7f", "#e03131", "#2b8a3e", "#6741d9", "#ffa94d"];
+  for (let i = 0; i < 28; i++) {
+    const c = el("span", "confetti");
+    c.style.left = (10 + Math.random() * 80) + "vw";
+    c.style.background = colors[i % colors.length];
+    c.style.setProperty("--dx", (Math.random() * 120 - 60) + "px");
+    c.style.setProperty("--rot", (Math.random() * 720 - 360) + "deg");
+    c.style.animationDelay = (Math.random() * 0.4) + "s";
+    document.body.append(c);
+    setTimeout(() => c.remove(), 2200);
+  }
+}
+
+// ===== 「知りたい」掲示板 =====
+function timeText(ts) {
+  if (!ts) return "";
+  const d = new Date(ts), z = n => String(n).padStart(2, "0");
+  return `${d.getMonth() + 1}/${d.getDate()} ${z(d.getHours())}:${z(d.getMinutes())}`;
+}
+function nickField(cls) {
+  const nick = recall("nickname");
+  const by = el("input", cls); by.maxLength = 20; by.placeholder = "ニックネーム"; by.value = nick; by.hidden = !!nick;
+  by.setAttribute("aria-label", "ニックネーム");
+  return by;
+}
+async function boardSend(action, data, btn, err, label) {
+  btn.disabled = true; btn.textContent = "送信中…"; err.hidden = true;
+  try {
+    if (API_URL) await api(action, data);
+    else localBoard(action, data);
+    if (data.by) remember("nickname", data.by);
+    renderBoard(); updateBadge();
+  } catch (e) {
+    if (e.message === "pass") return lock("合言葉が変わったようです。新しい合言葉を入れてください。");
+    err.textContent = e.message.includes("投稿した人") ? "「解決！」を押せるのは、投稿した人だけです。"
+      : e.message === "unknown action" ? "掲示板の機能がまだ保存先に入っていません（管理者に連絡してください）。" : errorText(e);
+    err.hidden = false; btn.disabled = false; btn.textContent = label;
+  }
+}
+// お試しモード（保存先なし）のときは、画面の中だけで動かす
+function localBoard(action, d) {
+  const now = Date.now();
+  if (action === "addAsk") asks.unshift({ id: "a" + now, by: d.by, text: d.text, ts: now, solved: false, replies: [] });
+  if (action === "addReply") asks.find(a => a.id === d.askId).replies.push({ id: "r" + now, by: d.by, text: d.text, spotId: d.spotId, ts: now });
+  if (action === "resolveAsk") { const a = asks.find(a => a.id === d.id); a.solved = !a.solved; }
+}
+
+let replyDrafts = {};   // 返信を書きかけのまま、スポットを追加しに行ったときの下書き
+function renderBoard() {
+  const board = $("board"), me = recall("nickname");
+
+  // 投稿フォーム
+  const form = el("form", "ask-form");
+  form.append(el("h2", "spot-name", "「〜知りたい！」を投稿"));
+  const by = nickField("");
+  const text = el("textarea"); text.rows = 2; text.maxLength = 200; text.placeholder = "例：天神で安く飲める居酒屋知りたい！ @で名前を呼べます";
+  text.setAttribute("aria-label", "知りたいこと");
+  const send = el("button", "primary", "投稿する"); send.type = "submit";
+  const err = el("p", "cerr"); err.hidden = true;
+  form.append(by, mentionBox(text), send, err);
+  form.addEventListener("submit", ev => {
+    ev.preventDefault();
+    const d = { by: by.value.trim(), text: text.value.trim() };
+    if (!d.by || !d.text) { err.textContent = "ニックネームと、知りたいことを入れてください。"; err.hidden = false; return; }
+    boardSend("addAsk", d, send, err, "投稿する");
+  });
+
+  const items = asks.map(a => askCard(a, me));
+  board.replaceChildren(form, ...(items.length ? items : [el("p", "empty", "まだ投稿がありません。最初の「知りたい」を書いてみましょう。")]));
+}
+
+function askCard(a, me) {
+  const card = el("article", "ask" + (a.solved ? " solved" : ""));
+  const head = el("div", "ask-head");
+  head.append(el("b", null, a.by), el("span", null, timeText(a.ts)));
+  if (a.solved) head.append(el("span", "pill done", "解決済み"));
+  if (a.ts > seenShown && a.by !== me) head.append(el("span", "pill new", "NEW"));
+  if (a.ts > seenShown && a.by !== me && mentionsMe(a.text)) head.append(el("span", "pill me", "あなた宛て"));
+  const p = el("p", "ask-text"); p.append(withMentions(a.text));
+  card.append(head, p);
+
+  if (a.by === me) {
+    const solve = el("button", "solve" + (a.solved ? " on" : ""), a.solved ? "✓ 解決済み（押すと戻す）" : "解決！");
+    solve.type = "button";
+    const err = el("p", "cerr"); err.hidden = true;
+    solve.addEventListener("click", () => boardSend("resolveAsk", { id: a.id, by: me }, solve, err, solve.textContent));
+    card.append(solve, err);
+  }
+
+  const replies = el("div", "replies");
+  a.replies.forEach(r => {
+    const line = el("div", "reply");
+    line.append(el("b", null, r.by + "："));
+    if (r.text) line.append(withMentions(r.text));
+    if (r.ts > seenShown && r.by !== me && mentionsMe(r.text)) line.append(" ", el("span", "pill me", "あなた宛て"));
+    line.append(deleteButton("cdel", "削除", "本当に削除？", () => remove("deleteReply", r.id, () => { a.replies = a.replies.filter(x => x !== r); })));
+    if (r.spotId) {
+      const sp = spots.find(s => s.id === r.spotId);
+      const chip = el("button", "spot-chip", sp ? `📍 ${sp.name}` : "📍（削除されたスポット）");
+      chip.type = "button"; chip.disabled = !sp;
+      if (sp) chip.addEventListener("click", () => goToSpot(sp));
+      line.append(el("br"), chip);
+    }
+    replies.append(line);
+  });
+  replies.append(replyForm(a));
+  card.append(replies,
+    deleteButton("del", "この投稿を削除", "もう一度押すと削除", () => remove("deleteAsk", a.id, () => { asks = asks.filter(x => x !== a); })));
+  return card;
+}
+
+function replyForm(a) {
+  const draft = replyDrafts[a.id] || {};
+  const form = el("form", "reply-form");
+  const by = nickField("");
+  const text = el("input"); text.maxLength = 200; text.placeholder = "返信する（@で名前を呼べる）"; text.value = draft.text || "";
+  text.setAttribute("aria-label", "返信");
+  const pick = el("select"); pick.setAttribute("aria-label", "返信に付けるスポット");
+  pick.append(new Option("📍 スポットを付けない", ""));
+  spots.forEach(s => pick.append(new Option(`📍 ${s.name}（${s.genre}）`, s.id)));
+  pick.append(new Option("＋ 新しいスポットを追加して付ける", "__new"));
+  pick.value = draft.spotId || "";
+  const send = el("button", null, "送信"); send.type = "submit";
+  const err = el("p", "cerr"); err.hidden = true;
+  const row = el("div", "row"); row.append(mentionBox(text), send);
+  form.append(by, row, pick, err);
+
+  pick.addEventListener("change", () => {
+    if (pick.value !== "__new") return;
+    // スポット追加の画面へ。追加が終わったら、書きかけの返信にそのスポットを付けて戻ってくる
+    replyDrafts[a.id] = { text: text.value };
+    afterSpotAdded = spot => {
+      replyDrafts[a.id] = { text: replyDrafts[a.id].text, spotId: spot ? spot.id : "" };
+      showTab("board");
+      const card = [...document.querySelectorAll("#board .ask")][asks.indexOf(a)];
+      if (card) card.scrollIntoView({ block: "center" });
+    };
+    showTab("map");
+    openForm();
+    $("replyBanner").hidden = false;
+  });
+  form.addEventListener("submit", ev => {
+    ev.preventDefault();
+    const d = { askId: a.id, by: by.value.trim(), text: text.value.trim(), spotId: pick.value === "__new" ? "" : pick.value };
+    if (!d.by || (!d.text && !d.spotId)) { err.textContent = "ニックネームと、返信かスポットを入れてください。"; err.hidden = false; return; }
+    delete replyDrafts[a.id];
+    boardSend("addReply", d, send, err, "送信");
+  });
+  return form;
+}
+// 返信に付いたスポットを押したら、地図のそのスポットへ
+function goToSpot(sp) {
+  genreFilter = budgetFilter = "すべて";
+  showTab("map");
+  render();
+  if (map && markers[sp.id] && sp.lat != null) { map.setView([sp.lat, sp.lng], 17); markers[sp.id].openPopup(); }
+}
 
 // ===== 合言葉と最初の読み込み =====
 function lock(message) {
   forget("pass"); pass = "";
+  $("tabs").hidden = true; $("board").hidden = true;
   $("app").hidden = true;
   $("passForm").hidden = false;
   $("passError").textContent = message || ""; $("passError").hidden = !message;
@@ -739,6 +1106,9 @@ async function load() {
     await api("list");
     remember("pass", pass);
     render();
+    $("tabs").hidden = false;
+    updateBadge();
+    popNotice();
   } catch (e) {
     if (e.message === "pass") return lock("合言葉が違います。");
     $("count").textContent = e.message === "setup" ? errorText(e) : "読み込めませんでした。電波を確認して、ページを開き直してください。";
@@ -752,7 +1122,7 @@ $("passForm").addEventListener("submit", ev => {
 
 initMap();
 render();
-if (!API_URL) $("trialNote").hidden = false;
+if (!API_URL) { $("trialNote").hidden = false; $("tabs").hidden = false; }
 else { pass = recall("pass"); pass ? load() : lock(); }
 </script>
 </body>
