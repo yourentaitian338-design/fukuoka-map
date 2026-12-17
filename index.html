@@ -9,7 +9,7 @@
   :root {
     --bg: #f3f6f7; --card: #ffffff; --ink: #16282e; --sub: #5b6f76;
     --line: #d9e2e5; --accent: #0b6e7f;
-    --gohan: #d9480f; --cafe: #8a5a2b; --shizen: #2b8a3e; --asobi: #6741d9; --izakaya: #a61e4d; --other: #495057;
+    --gohan: #d9480f; --cafe: #8a5a2b; --shizen: #2b8a3e; --asobi: #6741d9; --izakaya: #a61e4d; --baito: #1971c2; --other: #495057;
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--ink);
@@ -184,6 +184,7 @@ const GENRES = [
   { name: "自然",   color: "var(--shizen)" },
   { name: "遊び",   color: "var(--asobi)" },
   { name: "居酒屋", color: "var(--izakaya)" },
+  { name: "バイト先", color: "var(--baito)" },   // メンバーが働いているお店（誰のバイト先かは書かない運用）
   { name: "その他", color: "var(--other)" },   // 「その他」を選ぶと、ジャンル名を自由に書ける
 ];
 // 一覧にないジャンル（「その他」で自由に書いたもの）は、絞り込みでは「その他」にまとめる
