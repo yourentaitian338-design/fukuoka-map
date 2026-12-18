@@ -191,16 +191,84 @@
     #notice.pop { animation: fade-in .3s both; } #notice .bell { animation: none; } .confetti { display: none; }
     @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
   }
+
+  /* ================= デザイン（紺 × ゴールドのすっきりテーマ） ================= */
+  :root {
+    --bg: #f4f2ed; --card: #ffffff; --ink: #1b2440; --sub: #6b7185; --line: #e6e2d8;
+    --accent: #1f2d50; --gold: #c9a048; --gold-ink: #8a6a22; --soft: #f7efdc;
+    --shadow: 0 6px 20px rgba(31,45,80,.08), 0 1px 3px rgba(31,45,80,.06);
+  }
+  body { font-size: 15px; letter-spacing: .02em; padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); -webkit-font-smoothing: antialiased; }
+  header { background: var(--accent); padding: calc(18px + env(safe-area-inset-top, 0px)) 20px 18px; }
+  header { border-radius: 0 0 28px 28px; }
+  body:has(#searchBar:not([hidden])) header { border-radius: 0; }
+  header .eyebrow { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: .25em; color: var(--gold); opacity: 1; }
+  header h1 { margin: 2px 0 0; font-size: 21px; font-weight: 800; letter-spacing: .04em; }
+  header h1 span { color: var(--gold); margin-left: 4px; }
+  #searchBar { background: var(--accent); padding-top: 0; padding-bottom: 22px; border-radius: 0 0 28px 28px; }
+  #searchInput { border-radius: 999px; padding: 12px 18px 12px 42px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8fa3' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='M16 16l4 4'/%3E%3C/svg%3E") no-repeat 15px center / 18px; }
+  #searchInput:focus-visible, .chip:focus-visible, .spot:focus-visible, .tab:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+  #suggest { border: 0; border-radius: 16px; box-shadow: 0 12px 30px rgba(31,45,80,.2); }
+  #map { margin: 16px 16px 0; height: 44vh; border-radius: 24px; overflow: hidden; box-shadow: var(--shadow); }
+  #searchBar[hidden] + #map { margin-top: 16px; }
+  main { padding: 16px 16px 24px; gap: 16px; }
+  .primary { background: var(--accent); border-radius: 16px; padding: 14px 18px; letter-spacing: .06em; box-shadow: 0 6px 16px rgba(31,45,80,.22); }
+  #addBtn { background: linear-gradient(135deg, #263763, #1a2645); }
+  .ghost { border-radius: 16px; background: #fff; }
+  .filter-label { font-size: 11px; letter-spacing: .14em; color: var(--sub); }
+  .chip { border: 0; background: #fff; box-shadow: 0 1px 3px rgba(31,45,80,.08); padding: 8px 16px; font-weight: 600; color: var(--sub); }
+  .chip[aria-pressed="true"] { background: var(--gold); color: #fff; box-shadow: 0 4px 12px rgba(201,160,72,.4); }
+  #count { font-size: 12px; letter-spacing: .08em; }
+  #list { gap: 14px; }
+  .spot, .ask, .ask-form, #addForm, #passForm { border: 0; border-radius: 22px; padding: 18px; box-shadow: var(--shadow); }
+  #addForm, #passForm { border-top: 5px solid var(--gold); }
+  .spot-name { font-size: 17px; font-weight: 800; }
+  .tag { border-radius: 999px; padding: 2px 10px; font-weight: 600; }
+  .tag.budget { background: var(--soft); color: var(--gold-ink); }
+  a.gmap { color: var(--gold-ink); }
+  .field input, .field select, .field textarea, .comment-form input, .ask-form textarea, .reply-form input, .reply-form select {
+    border: 1px solid transparent; background: #f4f2ed; border-radius: 14px; }
+  .field input:focus, .field select:focus, .field textarea:focus, .comment-form input:focus,
+  .ask-form textarea:focus, .reply-form input:focus, .reply-form select:focus { outline: none; border-color: var(--gold); background: #fff; }
+  .comment-form button, .reply-form .row button { background: var(--accent); border-radius: 14px; }
+  .photo-btn { border: 0; background: #f4f2ed; border-radius: 14px; }
+  .comments, .replies { border-top-color: var(--line); }
+  .del { border-radius: 999px; }
+  .pill.new { background: var(--gold); color: #fff; }
+  .spot-chip { background: var(--soft); border: 0; color: var(--gold-ink); }
+  .solve { border-color: var(--gold); color: var(--gold-ink); }
+  .solve.on, .pill.done { background: var(--gold); border-color: var(--gold); color: #fff; }
+  .note, #mapError { background: var(--soft); border: 0; border-radius: 14px; }
+  #placeStatus { border-radius: 12px; background: var(--soft); }
+  .leaflet-popup-content-wrapper { border-radius: 16px; box-shadow: var(--shadow); }
+  .leaflet-bar a { color: var(--accent); }
+  #notice { border: 0; border-radius: 26px; box-shadow: 0 24px 60px rgba(31,45,80,.35); }
+  #notice .update { background: var(--soft); border-radius: 18px; }
+  #notice .update .note { background: none; padding: 0; }
+
+  /* 下のメニューバー */
+  .tabs { position: fixed; z-index: 2000; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+    width: min(360px, calc(100% - 32px)); padding: 6px; gap: 6px; border-radius: 999px;
+    background: rgba(31,45,80,.94); box-shadow: 0 12px 30px rgba(31,45,80,.35); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  .tab { display: flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 999px; padding: 10px 0;
+    color: rgba(255,255,255,.6); font-size: 14px; position: relative; transition: background .2s, color .2s; }
+  .tab svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .tab[aria-selected="true"] { background: var(--gold); color: #fff; }
+  .badge { margin-left: 2px; background: #ff5a5f; color: #fff; }
 </style>
 </head>
 <body>
 <header>
-  <h1>福岡おすすめスポットMAP</h1>
-  <p>FREECAMPメンバーのおすすめ</p>
+  <p class="eyebrow">FREECAMP</p>
+  <h1>福岡おすすめスポット<span>MAP</span></h1>
 </header>
 <nav class="tabs" id="tabs" hidden role="tablist">
-  <button type="button" class="tab" id="tabMap" role="tab" aria-selected="true">地図</button>
-  <button type="button" class="tab" id="tabBoard" role="tab" aria-selected="false">知りたい<span class="badge" id="boardBadge" hidden></span></button>
+  <button type="button" class="tab" id="tabMap" role="tab" aria-selected="true">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
+    <span>地図</span></button>
+  <button type="button" class="tab" id="tabBoard" role="tab" aria-selected="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg>
+    <span>知りたい</span><span class="badge" id="boardBadge" hidden></span></button>
 </nav>
 <div id="notice" hidden role="status"></div>
 
