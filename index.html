@@ -171,6 +171,11 @@
   #notice .head { display: flex; align-items: center; gap: 12px; }
   #notice .lines { display: flex; flex-direction: column; gap: 2px; font-size: 16px; font-weight: 700; }
   #notice .lines .me-line { color: #e03131; }
+  #notice { max-height: calc(100dvh - 32px); overflow-y: auto; }
+  #notice .update { background: #fff9db; border-radius: 12px; padding: 10px 12px; }
+  #notice .update h2 { margin: 0 0 6px; font-size: 17px; }
+  #notice .update ul { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+  #notice .update .note { margin: 8px 0 0; font-size: 13px; color: var(--sub); }
   #notice .btns { display: flex; gap: 8px; }
   #notice .btns .primary { flex: 1; }
   @keyframes pop-in { 0% { opacity: 0; transform: translate(-50%, -140%) scale(.6) rotate(-4deg); }
@@ -911,22 +916,52 @@ function updateBadge() {
   $("boardBadge").textContent = n; $("boardBadge").hidden = !n;
 }
 
-// 飛び出てくるお知らせ
+// ===== アップデートのお知らせ =====
+// アプリを更新したら、ここを書き換える。id を変えると、全員に1回だけお知らせが出る
+const UPDATE = {
+  id: "2026-12-18",
+  title: "🎉 新機能がきたよ！",
+  items: [
+    "上に「知りたい」タブができました。「天神で安い居酒屋知りたい！」みたいに投稿できます",
+    "返信にスポットを付けられます。まだ地図にないお店も、その場で追加して付けられます",
+    "「@名前」でメンションできます（コメントでもOK）。自分宛てが来ると、開いたときにお知らせが出ます",
+    "質問した人は、答えが見つかったら「解決！」を押してください",
+    "ジャンルに「居酒屋」「バイト先」「その他」が増えました",
+  ],
+  note: "ニックネームは毎回同じ書き方で使ってね（ちがう書き方だと、メンションが届きません）",
+};
+
+// 飛び出てくるお知らせ（アップデート情報と、新着の『知りたい』をまとめて1枚で出す）
 function popNotice() {
   const { newAsks, toMe } = counts();
-  if (!newAsks && !toMe) return;
-  const box = $("notice");
-  const lines = el("div", "lines");
-  if (newAsks) lines.append(el("span", null, `新しい『知りたい』が${newAsks}件あります`));
-  if (toMe) lines.append(el("span", "me-line", `あなた宛てが${toMe}件あります`));
-  const head = el("div", "head"); head.append(el("span", "bell", "🔔"), lines);
-  const look = el("button", "primary", "見る"), later = el("button", "ghost", "あとで");
+  const showUpdate = recall("seenUpdate") !== UPDATE.id;
+  if (!newAsks && !toMe && !showUpdate) return;
+  const box = $("notice"), parts = [];
+  if (showUpdate) {
+    const up = el("section", "update"), ul = el("ul");
+    UPDATE.items.forEach(t => ul.append(el("li", null, t)));
+    up.append(el("h2", null, UPDATE.title), ul);
+    if (UPDATE.note) up.append(el("p", "note", UPDATE.note));
+    parts.push(up);
+  }
+  if (newAsks || toMe) {
+    const lines = el("div", "lines");
+    if (newAsks) lines.append(el("span", null, `新しい『知りたい』が${newAsks}件あります`));
+    if (toMe) lines.append(el("span", "me-line", `あなた宛てが${toMe}件あります`));
+    const head = el("div", "head"); head.append(el("span", "bell", "🔔"), lines);
+    parts.push(head);
+  }
+  const look = el("button", "primary", newAsks || toMe ? "見る" : "「知りたい」を見てみる");
+  const later = el("button", "ghost", newAsks || toMe ? "あとで" : "とじる");
   look.type = later.type = "button";
-  const close = () => { box.classList.remove("pop"); box.classList.add("bye"); setTimeout(() => { box.hidden = true; box.classList.remove("bye"); }, 260); };
+  const close = () => {
+    remember("seenUpdate", UPDATE.id);   // アップデートのお知らせは1回見たら出さない
+    box.classList.remove("pop"); box.classList.add("bye"); setTimeout(() => { box.hidden = true; box.classList.remove("bye"); }, 260);
+  };
   look.addEventListener("click", () => { close(); showTab("board"); });
   later.addEventListener("click", close);
   const btns = el("div", "btns"); btns.append(look, later);
-  box.replaceChildren(head, btns);
+  box.replaceChildren(...parts, btns);
   box.hidden = false; box.classList.remove("bye"); void box.offsetWidth; box.classList.add("pop");
   confetti();
 }
