@@ -259,7 +259,6 @@
   /* ジャンルのアイコン付きピン */
   .pin.big { width: 34px; height: 34px; display: grid; place-items: center; border-width: 2.5px; box-shadow: 0 4px 10px rgba(31,45,80,.35); }
   .pin.big span { transform: rotate(45deg); font-size: 16px; line-height: 1; }
-  #map.free .leaflet-tile-pane { filter: saturate(.55) sepia(.12) brightness(1.03); }
 
   /* コンパクトなスポットのカード */
   .spot { gap: 8px; }
@@ -279,16 +278,20 @@
   /* 正方形のマス（1行に3つ） */
   #list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
   #list > li.empty { grid-column: 1 / -1; }
+  #list > li { display: flex; }
+  #list > li > .tile { height: 100%; }
   .tile { position: relative; width: 100%; aspect-ratio: 1; border: 0; border-radius: 20px; background: var(--card); color: var(--ink);
-    box-shadow: var(--shadow); padding: 10px 8px 8px; font: inherit; cursor: pointer;
+    box-shadow: var(--shadow); padding: 8px 6px 6px; font: inherit; cursor: pointer;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center;
     transition: transform .15s; }
   .tile:active { transform: scale(.96); }
   .tile:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
-  .tile-icon { width: 40px; height: 40px; border-radius: 13px; display: grid; place-items: center; font-size: 21px; flex: none; }
+  .tile-icon { width: 36px; height: 36px; border-radius: 13px; display: grid; place-items: center; font-size: 21px; flex: none; }
   .tile-name { font-size: 13px; font-weight: 800; line-height: 1.25; width: 100%; overflow: hidden; overflow-wrap: anywhere;
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .tile-budget { font-size: 10.5px; font-weight: 700; color: var(--gold-ink); background: var(--soft); border-radius: 999px; padding: 0 7px; }
+  .tile-by { font-size: 10.5px; color: var(--sub); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tile-by::before { content: "by "; opacity: .7; }
   .tile-count { position: absolute; top: 6px; right: 8px; font-size: 10px; color: var(--sub); }
   .tile-me { position: absolute; top: 6px; left: 8px; width: 18px; height: 18px; border-radius: 50%; background: #ff5a5f; color: #fff;
     font-size: 11px; font-weight: 800; line-height: 18px; }
@@ -339,7 +342,6 @@
     :root:not([data-theme="light"]) .mention { color: #f783ac; }
     :root:not([data-theme="light"]) .solve { background: transparent; }
     :root:not([data-theme="light"]) .comment-form button, :root:not([data-theme="light"]) .reply-form .row button { background: #33477a; }
-    :root:not([data-theme="light"]) #map.free .leaflet-tile-pane { filter: invert(.9) hue-rotate(190deg) saturate(.5) brightness(.95); }
     :root:not([data-theme="light"]) .leaflet-bar a, :root:not([data-theme="light"]) .leaflet-control-layers { background: var(--card); color: var(--ink); }
     :root:not([data-theme="light"]) .cerr, :root:not([data-theme="light"]) #formError { color: #ff8787; }
   }
@@ -516,36 +518,6 @@ function initMap() {
   if (GOOGLE_KEY && L.gridLayer.googleMutant) useGoogleMap(); else useFreeMap();
 }
 
-// ----- 地図の配色（紺×ゴールドに合わせて、色をおさえた落ち着いた地図にする） -----
-const isDark = () => !!(window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches);
-const MAP_STYLE = [
-  { elementType: "geometry", stylers: [{ color: "#f4f2ed" }] },
-  { elementType: "labels.text.fill", stylers: [{ color: "#5b6178" }] },
-  { elementType: "labels.text.stroke", stylers: [{ color: "#ffffff" }] },
-  { featureType: "water", elementType: "geometry", stylers: [{ color: "#c9d6e6" }] },
-  { featureType: "water", elementType: "labels.text.fill", stylers: [{ color: "#6b7f99" }] },
-  { featureType: "road", elementType: "geometry", stylers: [{ color: "#ffffff" }] },
-  { featureType: "road.highway", elementType: "geometry", stylers: [{ color: "#ecdcb4" }] },
-  { featureType: "road.highway", elementType: "geometry.stroke", stylers: [{ color: "#d9c48f" }] },
-  { featureType: "road.arterial", elementType: "geometry", stylers: [{ color: "#fbf8f1" }] },
-  { featureType: "poi.park", elementType: "geometry", stylers: [{ color: "#dfe8d6" }] },
-  { featureType: "poi", elementType: "labels.icon", stylers: [{ saturation: -60 }] },
-  { featureType: "transit.line", elementType: "geometry", stylers: [{ color: "#c8c3b6" }] },
-  { featureType: "transit.station", elementType: "labels.icon", stylers: [{ saturation: -40 }] },
-];
-const MAP_STYLE_DARK = [
-  { elementType: "geometry", stylers: [{ color: "#1b2338" }] },
-  { elementType: "labels.text.fill", stylers: [{ color: "#9aa1b8" }] },
-  { elementType: "labels.text.stroke", stylers: [{ color: "#11172a" }] },
-  { featureType: "water", elementType: "geometry", stylers: [{ color: "#0d1426" }] },
-  { featureType: "road", elementType: "geometry", stylers: [{ color: "#2a3350" }] },
-  { featureType: "road.highway", elementType: "geometry", stylers: [{ color: "#5a4a24" }] },
-  { featureType: "road.highway", elementType: "geometry.stroke", stylers: [{ color: "#3d3218" }] },
-  { featureType: "poi.park", elementType: "geometry", stylers: [{ color: "#1e2e2a" }] },
-  { featureType: "poi", elementType: "labels.icon", stylers: [{ saturation: -60 }, { lightness: -20 }] },
-  { featureType: "transit.line", elementType: "geometry", stylers: [{ color: "#3a4363" }] },
-];
-
 // ----- Googleマップ -----
 // 上限（1日300回）に達した日や、鍵の制限に引っかかったときは、無料の地図に切り替える
 function useGoogleMap() {
@@ -562,7 +534,7 @@ function useGoogleMap() {
   window.onGoogleReady = () => {
     if (done) return;
     clearTimeout(timer);
-    const opts = { maxZoom: 20, styles: isDark() ? MAP_STYLE_DARK : MAP_STYLE };
+    const opts = { maxZoom: 20, styles: [{ featureType: "poi.business", stylers: [{ visibility: "on" }] }] };
     const road = L.gridLayer.googleMutant({ ...opts, type: "roadmap" }).addTo(map);
     const hybrid = L.gridLayer.googleMutant({ ...opts, type: "hybrid" });
     googleControl = L.control.layers({ "地図": road, "写真": hybrid }, null, { collapsed: false }).addTo(map);
@@ -674,7 +646,6 @@ function fillFromPlace(p) {
 
 // ----- 無料の地図 -----
 function useFreeMap() {
-  document.getElementById("map").classList.add("free");   // 無料の地図も、色を少しおさえる
   // 地図画像：ふだんはOpenStreetMap（Googleマップに近い見た目）。
   // 読み込めないときは国土地理院の淡い地図に自動で切り替える。どちらもダメなら地図を隠してリスト表示。
   const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19,
@@ -725,11 +696,11 @@ function drawMarkers(visible) {
 }
 
 // ===== 絞り込みボタン =====
-function drawChips(boxId, options, current, onPick) {
+function drawChips(boxId, options, current, onPick, iconOf) {
   const box = document.getElementById(boxId);
   box.replaceChildren();
   ["すべて", ...options].forEach(name => {
-    const b = el("button", "chip", name);
+    const b = el("button", "chip", name !== "すべて" && iconOf ? `${iconOf(name)} ${name}` : name);
     b.type = "button";
     b.setAttribute("aria-pressed", String(name === current));
     b.addEventListener("click", () => onPick(name));
@@ -749,11 +720,11 @@ function drawList(visible) {
     const li = el("li");
     const tile = el("button", "tile"); tile.type = "button";
     const icon = el("span", "tile-icon", genreIcon(s.genre)); icon.style.background = genreColor(s.genre);
-    tile.append(icon, el("span", "tile-name", s.name), el("span", "tile-budget", s.budget));
+    tile.append(icon, el("span", "tile-name", s.name), el("span", "tile-budget", s.budget), el("span", "tile-by", s.by));
     const n = (s.comments || []).length;
     if (n) tile.append(el("span", "tile-count", `💬${n}`));
     if ((s.comments || []).some(c => c.ts > seenShown && c.by !== me && mentionsMe(c.text))) tile.append(el("span", "tile-me", "@"));
-    tile.setAttribute("aria-label", `${s.name}（${s.genre}・${s.budget}）`);
+    tile.setAttribute("aria-label", `${s.name}（${s.genre}・${s.budget}・おすすめ：${s.by}）`);
     tile.addEventListener("click", () => openSheet(s.id));
     li.append(tile);
     list.append(li);
@@ -960,7 +931,7 @@ function render() {
   const visible = spots.filter(s =>
     (genreFilter === "すべて" || s.genre === genreFilter || (genreFilter === "その他" && !KNOWN_GENRES.includes(s.genre))) &&
     (budgetFilter === "すべて" || s.budget === budgetFilter));
-  drawChips("genreChips", GENRES.map(g => g.name), genreFilter, v => { genreFilter = v; render(); });
+  drawChips("genreChips", GENRES.map(g => g.name), genreFilter, v => { genreFilter = v; render(); }, genreIcon);
   drawChips("budgetChips", BUDGETS, budgetFilter, v => { budgetFilter = v; render(); });
   drawMarkers(visible);
   drawList(visible);
@@ -972,10 +943,10 @@ let adding = false;
 let draft = null;   // 追加中の仮のピン
 const $ = id => document.getElementById(id);
 
-function fillSelect(id, options) {
+function fillSelect(id, options, iconOf) {
   const sel = $(id);
   sel.append(new Option("選んでください", ""));
-  options.forEach(o => sel.append(new Option(o, o)));
+  options.forEach(o => sel.append(new Option(iconOf ? `${iconOf(o)} ${o}` : o, o)));
 }
 function setDraft(latlng) {
   if (draft) draft.setLatLng(latlng);
@@ -1052,7 +1023,7 @@ async function submitForm(ev) {
   if (map && markers[spot.id]) { map.setView([spot.lat, spot.lng], 15); markers[spot.id].openPopup(); }
 }
 
-fillSelect("fGenre", GENRES.map(g => g.name));
+fillSelect("fGenre", GENRES.map(g => g.name), genreIcon);
 $("fGenre").addEventListener("change", () => { $("genreOtherField").hidden = $("fGenre").value !== "その他"; });
 fillSelect("fBudget", BUDGETS);
 $("addBtn").addEventListener("click", openForm);
@@ -1162,12 +1133,12 @@ function updateBadge() {
 // ===== アップデートのお知らせ =====
 // アプリを更新したら、ここを書き換える。id を変えると、全員に1回だけお知らせが出る
 const UPDATE = {
-  id: "2026-12-18b",
+  id: "2026-12-18c",
   title: "✨ デザインが新しくなったよ！",
   items: [
     "スポットが正方形のマスで3つずつ並ぶようになりました。マスを押すと、下から詳しい画面が出ます（コメントもそこから）",
-    "地図のピンに、ジャンルのアイコン（🍜☕🌿🍺など）が付きました",
-    "地図の色を落ち着いた配色にしました",
+    "マスには、おすすめした人の名前も出ます",
+    "地図のピンとジャンルの絞り込みに、アイコン（🍜☕🌿🍺など）が付きました",
     "スマホが夜モード（ダークモード）のときは、暗い画面になります",
     "「地図｜知りたい」の切り替えは、画面の下のメニューから",
   ],
