@@ -291,7 +291,7 @@
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; min-height: 2.5em; flex: none;
     align-content: center; }
   .tile-budget { font-size: 10.5px; font-weight: 700; color: var(--gold-ink); background: var(--soft); border-radius: 999px; padding: 0 7px; }
-  .tile-area { font-size: 10.5px; color: var(--sub); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tile-area { font-size: 10px; letter-spacing: 0; color: var(--sub); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tile-area::before { content: "📍"; font-size: 9px; margin-right: 1px; }
   .tile-by { font-size: 10.5px; color: var(--sub); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tile-by::before { content: "by "; opacity: .7; }
@@ -420,6 +420,10 @@
     <span class="filter-label">予算</span>
     <div class="chips" id="budgetChips"></div>
   </div>
+  <div class="filter" id="areaFilterBox" hidden>
+    <span class="filter-label">エリア</span>
+    <div class="chips" id="areaChips"></div>
+  </div>
   <p id="count"></p>
   <ul id="list"></ul>
   </div>
@@ -491,6 +495,13 @@ let tab = "map";         // いま開いているタブ（"map" か "board"）
 let afterSpotAdded = null; // 返信から「新しいスポット」を追加しに来たとき、追加後にすること
 let genreFilter = "すべて";
 let budgetFilter = "すべて";
+let areaFilter = "すべて";
+// 絞り込み用のエリア名：福岡県内は「市＋区」（例：福岡市中央区、宇美町）、県外は県名でまとめる
+function areaKey(s) {
+  if (!s.area) return "";
+  const [pref, city, ward] = s.area.split(" ");
+  return pref === "福岡県" ? (city || "") + (ward || "") : pref;
+}
 let map = null;
 const markers = {};
 
@@ -724,7 +735,10 @@ function drawList(visible) {
     const tile = el("button", "tile"); tile.type = "button";
     const icon = el("span", "tile-icon", genreIcon(s.genre)); icon.style.background = genreColor(s.genre);
     tile.append(icon, el("span", "tile-name", s.name), el("span", "tile-budget", s.budget));
-    if (s.area) tile.append(el("span", "tile-area", s.area.split(" ").slice(0, 2).join("")));   // 〜県〜市
+    if (s.area) {   // 区があるときは「〜市〜区」、ないときは「〜県〜市」（マスに入りきるように）
+      const [pref, city, ward] = s.area.split(" ");
+      tile.append(el("span", "tile-area", ward ? city + ward : pref + (city || "")));
+    }
     tile.append(el("span", "tile-by", s.by));
     const n = (s.comments || []).length;
     if (n) tile.append(el("span", "tile-count", `💬${n}`));
@@ -936,9 +950,17 @@ function photoView(c) {
 function render() {
   const visible = spots.filter(s =>
     (genreFilter === "すべて" || s.genre === genreFilter || (genreFilter === "その他" && !KNOWN_GENRES.includes(s.genre))) &&
-    (budgetFilter === "すべて" || s.budget === budgetFilter));
+    (budgetFilter === "すべて" || s.budget === budgetFilter) &&
+    (areaFilter === "すべて" || areaKey(s) === areaFilter));
   drawChips("genreChips", GENRES.map(g => g.name), genreFilter, v => { genreFilter = v; render(); }, genreIcon);
   drawChips("budgetChips", BUDGETS, budgetFilter, v => { budgetFilter = v; render(); });
+  // エリアの選択肢は、登録されているスポットから作る（多い順）
+  const areaCount = {};
+  spots.forEach(s => { const k = areaKey(s); if (k) areaCount[k] = (areaCount[k] || 0) + 1; });
+  const areas = Object.keys(areaCount).sort((a, b) => areaCount[b] - areaCount[a] || a.localeCompare(b, "ja"));
+  if (areaFilter !== "すべて" && !areas.includes(areaFilter)) areaFilter = "すべて";
+  $("areaFilterBox").hidden = !areas.length;
+  drawChips("areaChips", areas, areaFilter, v => { areaFilter = v; render(); });
   drawMarkers(visible);
   drawList(visible);
   if (sheetId) drawSheet();   // 詳しい画面を開いていたら、中身も新しくする
@@ -1021,7 +1043,7 @@ async function submitForm(ev) {
   } else {
     spots.unshift(spot);
   }
-  genreFilter = budgetFilter = "すべて";
+  genreFilter = budgetFilter = areaFilter = "すべて";
   const back = afterSpotAdded; afterSpotAdded = null;
   closeForm();
   render();
@@ -1139,16 +1161,14 @@ function updateBadge() {
 // ===== アップデートのお知らせ =====
 // アプリを更新したら、ここを書き換える。id を変えると、全員に1回だけお知らせが出る
 const UPDATE = {
-  id: "2026-12-18c",
-  title: "✨ デザインが新しくなったよ！",
+  id: "2026-12-18d",
+  title: "📍 エリアで探せるようになったよ！",
   items: [
-    "スポットが正方形のマスで3つずつ並ぶようになりました。マスを押すと、下から詳しい画面が出ます（コメントもそこから）",
-    "マスには、おすすめした人の名前も出ます",
-    "地図のピンとジャンルの絞り込みに、アイコン（🍜☕🌿🍺など）が付きました",
-    "スマホが夜モード（ダークモード）のときは、暗い画面になります",
-    "「地図｜知りたい」の切り替えは、画面の下のメニューから",
+    "スポットのマスに、場所（例：福岡市中央区、福岡県宇美町）が出るようになりました",
+    "絞り込みに「エリア」が増えました。福岡県内は区や町ごと、県外は県ごとにまとまります",
+    "エリアは、ピンの場所から自動で入ります（Googleマップのリンクだけで登録したスポットには出ません）",
   ],
-  note: "新しい『知りたい』やメンションのお知らせは、今まで通り届きます",
+  note: "",
 };
 
 // 飛び出てくるお知らせ（アップデート情報と、新着の『知りたい』をまとめて1枚で出す）
@@ -1339,7 +1359,7 @@ function replyForm(a) {
 }
 // 返信に付いたスポットを押したら、地図のそのスポットへ
 function goToSpot(sp) {
-  genreFilter = budgetFilter = "すべて";
+  genreFilter = budgetFilter = areaFilter = "すべて";
   showTab("map");
   render();
   if (map && markers[sp.id] && sp.lat != null) { map.setView([sp.lat, sp.lng], 17); markers[sp.id].openPopup(); }
