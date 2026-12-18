@@ -15,7 +15,7 @@ const REPLY_HEADER = ['id', '知りたいid', 'ニックネーム', '本文', '�
 // 最初に1回だけ実行する：必要なシート（表）を3つ作る
 function setup() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  makeSheet(ss, SHEET_SPOTS, ['id', '名前', 'ジャンル', '予算', '緯度', '経度', 'Googleマップ', 'おすすめした人', 'ひとこと', '登録日', '削除']);
+  makeSheet(ss, SHEET_SPOTS, ['id', '名前', 'ジャンル', '予算', '緯度', '経度', 'Googleマップ', 'おすすめした人', 'ひとこと', '登録日', '削除', 'エリア']);
   makeSheet(ss, SHEET_COMMENTS, ['スポットid', 'ニックネーム', 'コメント', '日付', 'id', '削除', '写真', '時刻']);
   makeSheet(ss, SHEET_ASKS, ASK_HEADER);
   makeSheet(ss, SHEET_REPLIES, REPLY_HEADER);
@@ -68,6 +68,7 @@ function handle(req) {
   else if (req.action === 'deleteAsk') hide(ss, SHEET_ASKS, 1, 6, req);
   else if (req.action === 'deleteReply') hide(ss, SHEET_REPLIES, 1, 7, req);
   else if (req.action !== 'list') throw new Error('unknown action');
+  if (req.action === 'list' || req.action === 'addSpot') fillAreas(ss);
   return { ok: true, id: newId, spots: listSpots(ss), asks: listAsks(ss) };
 }
 
@@ -181,12 +182,13 @@ function ensureColumns(ss) {
     makeSheet(ss, SHEET_ASKS, ASK_HEADER);
     makeSheet(ss, SHEET_REPLIES, REPLY_HEADER);
   });
-  if (spots.getRange(1, 11).getValue() !== '' && comments.getRange(1, 5).getValue() !== '' && comments.getRange(1, 8).getValue() !== '') {
+  if (spots.getRange(1, 11).getValue() !== '' && spots.getRange(1, 12).getValue() !== '' && comments.getRange(1, 5).getValue() !== '' && comments.getRange(1, 8).getValue() !== '') {
     const last = comments.getLastRow();
     if (last < 2 || comments.getRange(2, 5, last - 1, 1).getValues().every(r => r[0] !== '')) return;
   }
   withLock(() => {
     if (spots.getRange(1, 11).getValue() === '') spots.getRange(1, 11).setValue('削除');
+    if (spots.getRange(1, 12).getValue() === '') spots.getRange(1, 12).setValue('エリア');
     if (comments.getRange(1, 5).getValue() === '') comments.getRange(1, 5, 1, 2).setValues([['id', '削除']]);
     if (comments.getRange(1, 7).getValue() === '') comments.getRange(1, 7).setValue('写真');
     if (comments.getRange(1, 8).getValue() === '') comments.getRange(1, 8).setValue('時刻');
@@ -195,6 +197,34 @@ function ensureColumns(ss) {
     const range = comments.getRange(2, 5, last - 1, 1);
     range.setValues(range.getValues().map(r => [r[0] === '' ? Utilities.getUuid() : r[0]]));
   });
+}
+
+// ----- エリア（〜県〜市〜区）を、緯度・経度から自動で調べて表に書いておく -----
+// Apps Script に入っている地図サービスを使う（APIキー不要）。1回の通信で最大8件ずつ、まだのものだけ調べる
+function fillAreas(ss) {
+  try {
+    const sheet = ss.getSheetByName(SHEET_SPOTS), last = sheet.getLastRow();
+    if (last < 2) return;
+    const v = sheet.getRange(2, 1, last - 1, 12).getValues();
+    let n = 0;
+    for (let i = 0; i < v.length && n < 8; i++) {
+      const r = v[i];
+      if (!str(r[0]) || str(r[10] || '') || str(r[11] || '') || r[4] === '' || r[5] === '') continue;
+      n++;
+      sheet.getRange(i + 2, 12).setValue(areaOf(Number(r[4]), Number(r[5])) || '-');   // 分からなかったら「-」
+    }
+  } catch (e) { /* 調べられなくても、アプリはそのまま動かす */ }
+}
+function areaOf(lat, lng) {
+  const res = Maps.newGeocoder().setLanguage('ja').setRegion('jp').reverseGeocode(lat, lng);
+  for (const r of (res.results || [])) {
+    const c = r.address_components || [], has = t => x => x.types.indexOf(t) >= 0;
+    const ward = c.find(has('ward')) || c.find(x => x.types.indexOf('sublocality_level_1') >= 0 && /区$/.test(x.long_name));
+    const pref = c.find(has('administrative_area_level_1'));
+    const city = c.find(x => x !== ward && x.types.indexOf('locality') >= 0) || c.find(has('administrative_area_level_2'));
+    if (pref && city) return [pref.long_name, city.long_name, ward ? ward.long_name : ''].filter(Boolean).join(' ');
+  }
+  return '';
 }
 
 function listSpots(ss) {
@@ -207,6 +237,7 @@ function listSpots(ss) {
     id: str(r[0]), name: str(r[1]), genre: str(r[2]), budget: str(r[3]),
     lat: r[4] === '' ? null : Number(r[4]), lng: r[5] === '' ? null : Number(r[5]),
     gmap: str(r[6]), by: str(r[7]), hitokoto: str(r[8]), date: str(r[9]),
+    area: str(r[11] || '') === '-' ? '' : str(r[11] || ''),
     comments: comments[str(r[0])] || [],
   })).reverse(); // 新しい順
 }

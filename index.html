@@ -291,6 +291,8 @@
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; min-height: 2.5em; flex: none;
     align-content: center; }
   .tile-budget { font-size: 10.5px; font-weight: 700; color: var(--gold-ink); background: var(--soft); border-radius: 999px; padding: 0 7px; }
+  .tile-area { font-size: 10.5px; color: var(--sub); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tile-area::before { content: "📍"; font-size: 9px; margin-right: 1px; }
   .tile-by { font-size: 10.5px; color: var(--sub); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tile-by::before { content: "by "; opacity: .7; }
   .tile-count { position: absolute; top: 6px; right: 8px; font-size: 10px; color: var(--sub); }
@@ -721,7 +723,9 @@ function drawList(visible) {
     const li = el("li");
     const tile = el("button", "tile"); tile.type = "button";
     const icon = el("span", "tile-icon", genreIcon(s.genre)); icon.style.background = genreColor(s.genre);
-    tile.append(icon, el("span", "tile-name", s.name), el("span", "tile-budget", s.budget), el("span", "tile-by", s.by));
+    tile.append(icon, el("span", "tile-name", s.name), el("span", "tile-budget", s.budget));
+    if (s.area) tile.append(el("span", "tile-area", s.area.split(" ").slice(0, 2).join("")));   // 〜県〜市
+    tile.append(el("span", "tile-by", s.by));
     const n = (s.comments || []).length;
     if (n) tile.append(el("span", "tile-count", `💬${n}`));
     if ((s.comments || []).some(c => c.ts > seenShown && c.by !== me && mentionsMe(c.text))) tile.append(el("span", "tile-me", "@"));
@@ -762,6 +766,7 @@ function drawSheet() {
   const title = el("div", "spot-title"); title.append(el("h2", "spot-name", s.name), tags);
   head.append(dot, title);
   const meta = el("div", "meta");
+  if (s.area) meta.append(el("span", null, `📍 ${s.area.replace(/ /g, "")}`));
   meta.append(el("span", null, `おすすめ：${s.by}`), el("span", null, `登録日：${s.date}`));
   const actions = el("div", "actions");
   actions.append(gmapLink(s));
