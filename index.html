@@ -321,6 +321,18 @@
   @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { #sheet, #sheetBg, .hop .pin.big { animation: none; } }
 
+  /* 編集 */
+  .cedit { background: none; border: 0; color: var(--gold-ink); font: inherit; font-size: 12px; font-weight: 700; padding: 2px 6px;
+    margin-left: 4px; cursor: pointer; border-radius: 6px; }
+  .inline-edit { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+  .inline-edit input, .inline-edit textarea { width: 100%; font: inherit; font-size: 16px; padding: 10px; border: 1px solid var(--gold);
+    border-radius: 12px; background: var(--card); color: var(--ink); }
+  .inline-btns { display: flex; gap: 6px; }
+  .inline-btns .save { background: var(--accent); color: #fff; border: 0; border-radius: 10px; padding: 8px 16px; font: inherit; font-weight: 700; cursor: pointer; }
+  .ghost.small { padding: 8px 14px; font-size: 14px; border-radius: 10px; }
+  .spot-edit { display: flex; flex-direction: column; gap: 12px; }
+  .spot-edit h2 { margin: 0; }
+
   /* ダークモード（スマホが夜モードのとき自動で切り替え） */
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
@@ -765,12 +777,14 @@ function openSheet(id) {
   $("sheetClose").focus({ preventScroll: true });
 }
 function closeSheet() {
-  sheetId = null;
+  sheetId = null; sheetEditing = false;
   $("sheet").hidden = true; $("sheetBg").hidden = true;
 }
+let sheetEditing = false;   // 詳しい画面で「編集」中か（そのあいだは描き直さない）
 function drawSheet() {
   const s = spots.find(x => x.id === sheetId);
   if (!s) return closeSheet();   // 削除されたら閉じる
+  if (sheetEditing) return;
   const body = $("sheetBody");
   const tags = el("div", "tags");
   const g = el("span", "tag", `${genreIcon(s.genre)} ${s.genre}`); g.style.background = genreColor(s.genre);
@@ -793,12 +807,112 @@ function drawSheet() {
     });
     actions.append(look);
   }
+  if (s.by === recall("nickname")) {
+    const ed = el("button", "toggle", "✏️ 編集"); ed.type = "button";
+    ed.addEventListener("click", () => spotEditor(s));
+    actions.append(ed);
+  }
   body.replaceChildren(head, el("p", "hitokoto", s.hitokoto), meta, actions, el("h3", "sheet-sub", "コメント"), commentBox(s),
     deleteButton("del", "このスポットを削除", "もう一度押すと削除", () => remove("deleteSpot", s.id, () => { spots = spots.filter(x => x !== s); })));
+}
+// スポットの中身（名前・ジャンル・予算・ひとこと・リンク）を直すフォーム。場所（ピン）はそのまま
+function spotEditor(s) {
+  sheetEditing = true;
+  const form = el("form", "spot-edit");
+  const field = (label, input) => { const f = el("div", "field"), l = el("label", null, label); f.append(l, input); return f; };
+  const name = el("input"); name.maxLength = 40; name.value = s.name;
+  const genre = el("select");
+  GENRES.forEach(g => genre.append(new Option(`${g.icon} ${g.name}`, g.name)));
+  const known = GENRES.some(g => g.name === s.genre);
+  genre.value = known ? s.genre : "その他";
+  const other = el("input"); other.maxLength = 15; other.placeholder = "例：サウナ、古着屋、銭湯"; other.value = known ? "" : s.genre;
+  const otherField = field("ジャンル名（なくてもOK）", other); otherField.hidden = genre.value !== "その他";
+  genre.addEventListener("change", () => { otherField.hidden = genre.value !== "その他"; });
+  const budget = el("select"); BUDGETS.forEach(b => budget.append(new Option(b, b))); budget.value = s.budget;
+  const hito = el("textarea"); hito.rows = 3; hito.maxLength = 100; hito.value = s.hitokoto;
+  const gmap = el("input"); gmap.inputMode = "url"; gmap.value = s.gmap || ""; gmap.placeholder = "https://maps.app.goo.gl/...";
+  const err = el("p", "cerr"); err.hidden = true;
+  const save = el("button", "primary", "保存する"), cancel = el("button", "ghost", "やめる");
+  save.type = "submit"; cancel.type = "button";
+  const btns = el("div", "form-buttons"); btns.append(save, cancel);
+  form.append(el("h2", "spot-name", "スポットを編集"), field("名前", name), field("ジャンル", genre), otherField,
+    field("予算", budget), field("ひとこと", hito), field("Googleマップのリンク", gmap),
+    el("p", "hint", "場所（ピン）は変えられません。場所を変えたいときは、削除して追加し直してください。"), err, btns);
+  cancel.addEventListener("click", () => { sheetEditing = false; drawSheet(); });
+  form.addEventListener("submit", async ev => {
+    ev.preventDefault();
+    const d = { id: s.id, name: name.value.trim(), budget: budget.value, hitokoto: hito.value.trim(), gmap: gmap.value.trim(),
+      genre: genre.value === "その他" ? (other.value.trim() || "その他") : genre.value };
+    let problem = !d.name ? "名前を入れてください。" : !d.hitokoto ? "ひとことを入れてください。"
+      : d.gmap && !/^https:\/\//.test(d.gmap) ? "Googleマップのリンクは https:// で始まるものを貼ってください。" : "";
+    if (!problem) {
+      save.disabled = true; save.textContent = "保存中…";
+      sheetEditing = false;
+      problem = await sendEdit("editSpot", d);
+      if (problem) sheetEditing = true;
+    }
+    if (problem) { err.textContent = problem; err.hidden = false; save.disabled = false; save.textContent = "保存する"; }
+  });
+  $("sheetBody").replaceChildren(form);
+  $("sheet").scrollTop = 0;
 }
 document.getElementById("sheetClose").addEventListener("click", closeSheet);
 document.getElementById("sheetBg").addEventListener("click", closeSheet);
 document.addEventListener("keydown", ev => { if (ev.key === "Escape" && sheetId) closeSheet(); });
+
+// ===== 編集（書いた本人だけ） =====
+// 保存係に送って、うまくいったら画面を描き直す。失敗したら理由を返す
+async function sendEdit(action, data) {
+  try {
+    if (API_URL) await api(action, { ...data, by: recall("nickname") });
+    else localEdit(action, data);
+    render();
+    if (tab === "board") renderBoard();
+    return "";
+  } catch (e) {
+    if (e.message === "pass") { lock("合言葉が変わったようです。新しい合言葉を入れてください。"); return "合言葉が変わりました"; }
+    if (e.message === "unknown action") return "編集の機能がまだ保存先に入っていません（管理者に連絡してください）。";
+    if (e.message.includes("書いた人")) return "編集できるのは書いた人だけです。";
+    if (e.message === "場所がありません") return "このスポットはピンがないので、Googleマップのリンクは消せません。";
+    return errorText(e);
+  }
+}
+// お試しモード（保存先なし）用
+function localEdit(action, d) {
+  const all = [...spots.flatMap(s => s.comments || []), ...asks, ...asks.flatMap(a => a.replies)];
+  if (action === "editSpot") Object.assign(spots.find(s => s.id === d.id), d);
+  else Object.assign(all.find(x => x.id === d.id), { text: d.text });
+}
+// 「編集」ボタン（小さい文字のボタン）
+function editButton(onClick) {
+  const b = el("button", "cedit", "編集"); b.type = "button";
+  b.addEventListener("click", ev => { ev.stopPropagation(); onClick(); });
+  return b;
+}
+// 文章1つをその場で直す小さなフォーム。box の中身を入れ替え、やめたら redraw() で元に戻す
+function inlineEditor(box, { value, max, rows, allowEmpty, action, id, redraw }) {
+  const form = el("form", "inline-edit");
+  const input = rows ? el("textarea") : el("input");
+  if (rows) input.rows = rows;
+  input.maxLength = max; input.value = value; input.setAttribute("aria-label", "文章を直す");
+  const save = el("button", "save", "保存"), cancel = el("button", "ghost small", "やめる");
+  save.type = "submit"; cancel.type = "button";
+  const err = el("p", "cerr"); err.hidden = true;
+  const btns = el("div", "inline-btns"); btns.append(save, cancel);
+  form.append(mentionBox(input), btns, err);
+  form.addEventListener("click", ev => ev.stopPropagation());
+  cancel.addEventListener("click", redraw);
+  form.addEventListener("submit", async ev => {
+    ev.preventDefault();
+    const text = input.value.trim();
+    if (!text && !allowEmpty) { err.textContent = "文章を入れてください。"; err.hidden = false; return; }
+    save.disabled = true; save.textContent = "保存中…";
+    const problem = await sendEdit(action, { id, text });
+    if (problem) { err.textContent = problem; err.hidden = false; save.disabled = false; save.textContent = "保存"; }
+  });
+  box.replaceChildren(form);
+  input.focus();
+}
 
 // ===== 削除 =====
 // 間違えて押さないように、1回目で「もう一度押すと削除」に変わり、4秒以内にもう一度押したら削除する
@@ -848,6 +962,10 @@ function commentBox(s) {
     const p = el("div", "comment");
     p.append(el("b", null, c.by + "："));
     if (c.text) p.append(withMentions(c.text));
+    if (c.by === recall("nickname") && c.id) {
+      p.append(editButton(() => inlineEditor(p, { value: c.text || "", max: 100, allowEmpty: !!(c.photo || c.photoUrl),
+        action: "editComment", id: c.id, redraw: render })));
+    }
     p.append(deleteButton("cdel", "削除", "本当に削除？", () => remove("deleteComment", c.id, () => { s.comments = s.comments.filter(x => x !== c); })));
     if (c.photo || c.photoUrl) p.append(photoView(c));
     box.append(p);
@@ -1161,14 +1279,14 @@ function updateBadge() {
 // ===== アップデートのお知らせ =====
 // アプリを更新したら、ここを書き換える。id を変えると、全員に1回だけお知らせが出る
 const UPDATE = {
-  id: "2026-12-18d",
-  title: "📍 エリアで探せるようになったよ！",
+  id: "2026-12-19",
+  title: "✏️ あとから直せるようになったよ！",
   items: [
-    "スポットのマスに、場所（例：福岡市中央区、福岡県宇美町）が出るようになりました",
-    "絞り込みに「エリア」が増えました。福岡県内は区や町ごと、県外は県ごとにまとまります",
-    "エリアは、ピンの場所から自動で入ります（Googleマップのリンクだけで登録したスポットには出ません）",
+    "自分が登録したスポットは、マスを押して「✏️ 編集」から、名前・ジャンル・予算・ひとこと・リンクを直せます",
+    "自分のコメント、「知りたい」の投稿・返信も、横の「編集」から直せます",
+    "直せるのは書いた本人（同じニックネーム）だけです",
   ],
-  note: "",
+  note: "場所（ピン）は直せません。変えたいときは削除して追加し直してください",
 };
 
 // 飛び出てくるお知らせ（アップデート情報と、新着の『知りたい』をまとめて1枚で出す）
@@ -1287,6 +1405,11 @@ function askCard(a, me) {
   if (a.ts > seenShown && a.by !== me && mentionsMe(a.text)) head.append(el("span", "pill me", "あなた宛て"));
   const p = el("p", "ask-text"); p.append(withMentions(a.text));
   card.append(head, p);
+  if (a.by === me) {
+    const textBox = el("div"); textBox.append(p);
+    p.append(" ", editButton(() => inlineEditor(textBox, { value: a.text, max: 200, rows: 3, action: "editAsk", id: a.id, redraw: renderBoard })));
+    card.replaceChildren(head, textBox);
+  }
 
   if (a.by === me) {
     const solve = el("button", "solve" + (a.solved ? " on" : ""), a.solved ? "✓ 解決済み（押すと戻す）" : "解決！");
@@ -1302,6 +1425,8 @@ function askCard(a, me) {
     line.append(el("b", null, r.by + "："));
     if (r.text) line.append(withMentions(r.text));
     if (r.ts > seenShown && r.by !== me && mentionsMe(r.text)) line.append(" ", el("span", "pill me", "あなた宛て"));
+    if (r.by === me) line.append(editButton(() => inlineEditor(line, { value: r.text || "", max: 200, allowEmpty: !!r.spotId,
+      action: "editReply", id: r.id, redraw: renderBoard })));
     line.append(deleteButton("cdel", "削除", "本当に削除？", () => remove("deleteReply", r.id, () => { a.replies = a.replies.filter(x => x !== r); })));
     if (r.spotId) {
       const sp = spots.find(s => s.id === r.spotId);

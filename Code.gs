@@ -67,6 +67,10 @@ function handle(req) {
   else if (req.action === 'resolveAsk') resolveAsk(ss, req);
   else if (req.action === 'deleteAsk') hide(ss, SHEET_ASKS, 1, 6, req);
   else if (req.action === 'deleteReply') hide(ss, SHEET_REPLIES, 1, 7, req);
+  else if (req.action === 'editSpot') editSpot(ss, req);
+  else if (req.action === 'editComment') editComment(ss, req);
+  else if (req.action === 'editAsk') editAsk(ss, req);
+  else if (req.action === 'editReply') editReply(ss, req);
   else if (req.action !== 'list') throw new Error('unknown action');
   if (req.action === 'list' || req.action === 'addSpot') fillAreas(ss);
   return { ok: true, id: newId, spots: listSpots(ss), asks: listAsks(ss) };
@@ -129,6 +133,53 @@ function listAsks(ss) {
     id: str(r[0]), by: str(r[1]), text: str(r[2]), ts: Number(r[3]) || 0, solved: !!str(r[4]),
     replies: replies[str(r[0])] || [],
   })).reverse(); // 新しい順
+}
+
+// ----- 編集（書いた本人＝同じニックネームの人だけ） -----
+// sheetName の表から id の行を探し、本人か確かめてから change(行の値) が返す {列番号: 新しい値} を書き込む
+function editRow(ss, sheetName, idCol, byCol, delCol, req, change) {
+  const id = String(req.id || '').trim(), by = clean(req.by, 20);
+  if (!id || !by) throw new Error('入力が足りません');
+  withLock(() => {
+    const sheet = ss.getSheetByName(sheetName);
+    const v = sheet.getDataRange().getValues();
+    for (let i = 1; i < v.length; i++) {
+      if (str(v[i][idCol - 1]) !== id || str(v[i][delCol - 1] || '')) continue;
+      if (str(v[i][byCol - 1]) !== by) throw new Error('編集できるのは書いた人だけです');
+      const upd = change(v[i]);
+      Object.keys(upd).forEach(col => sheet.getRange(i + 1, Number(col)).setValue(upd[col]));
+      return;
+    }
+    throw new Error('見つかりません');
+  });
+}
+function editSpot(ss, req) {
+  const name = clean(req.name, 40), hitokoto = clean(req.hitokoto, 100), genre = clean(req.genre, 20), budget = clean(req.budget, 20);
+  if (!name || !hitokoto || !genre || !budget) throw new Error('入力が足りません');
+  const gmap = /^https:\/\//.test(String(req.gmap || '')) ? String(req.gmap).slice(0, 300) : '';
+  editRow(ss, SHEET_SPOTS, 1, 8, 11, req, r => {
+    if (r[4] === '' && !gmap) throw new Error('場所がありません');   // ピンがないスポットは、リンクを消せない
+    return { 2: name, 3: genre, 4: budget, 7: gmap, 9: hitokoto };
+  });
+}
+function editComment(ss, req) {
+  const text = clean(req.text, 100);
+  editRow(ss, SHEET_COMMENTS, 5, 2, 6, req, r => {
+    if (!text && !str(r[6] || '')) throw new Error('入力が足りません');   // 写真もないのに文章を空にはできない
+    return { 3: text };
+  });
+}
+function editAsk(ss, req) {
+  const text = clean(req.text, 200);
+  if (!text) throw new Error('入力が足りません');
+  editRow(ss, SHEET_ASKS, 1, 2, 6, req, () => ({ 3: text }));
+}
+function editReply(ss, req) {
+  const text = clean(req.text, 200);
+  editRow(ss, SHEET_REPLIES, 1, 3, 7, req, r => {
+    if (!text && !str(r[4])) throw new Error('入力が足りません');
+    return { 4: text };
+  });
 }
 
 // ----- 写真 -----
